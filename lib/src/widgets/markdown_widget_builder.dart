@@ -29,14 +29,13 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
-
-import 'package:audioplayers/audioplayers.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart' as pkg;
-import 'package:markdown_widget_builder/src/utils/command_parser.dart';
-import 'package:markdown_widget_builder/src/widgets/input_field.dart';
+import 'package:markdown_widget_builder/src/model/survey_config.dart';
+import 'package:markdown_widget_builder/src/model/survey_state.dart';
+import 'package:markdown_widget_builder/src/parser/command_parser.dart';
 
 /// Sets the media path inside the package.
 
@@ -44,41 +43,37 @@ void setMarkdownMediaPath(String newMediaPath) {
   pkg.setMediaPath(newMediaPath);
 }
 
-/// The MarkdownWidgetBuilder is a stateful widget that takes in markdown-like
-/// content and a title. It uses the CommandParser to interpret custom commands
-/// embedded in the content and build corresponding Flutter widgets, including
-/// images, inputs, sliders, videos, audio players, and more. It also supports
-/// pagination if the content is split into pages, allowing the user to navigate
-/// between pages.
+/// Renders markdown-like [content] with embedded `%%` commands as a survey.
+///
+/// Responses are kept for the lifetime of the widget, so they survive
+/// rebuilds and changes to [content]. Content split by `%% PageBreak` is shown
+/// one page at a time with a page navigation bar.
 
 class MarkdownWidgetBuilder extends StatefulWidget {
   /// The markdown content containing custom commands to render.
 
   final String content;
 
-  /// A title (e.g., for a survey or form) that may be displayed or used in
-  /// callbacks.
+  /// The survey title. Used to name the saved JSON file.
 
   final String title;
 
-  /// An optional submit URL that might be used for form submission.
+  /// The URL used by `submit` buttons that do not give their own URL.
 
   final String? submitUrl;
 
-  /// A callback for when a menu item is selected, providing the selected title
-  /// and content.
+  /// Called when a menu item is selected, with the item title and the content
+  /// of the matching `## Title` section.
 
   final void Function(String title, String content)? onMenuItemSelected;
 
-  /// A custom function to be called when submit/save button is pressed
-  /// Note that the package assumes this function has one input argument
-  /// to pass the response Map. An example function is below
-  /// ignore: unintended_html_in_doc_comment
-  ///   void onSubmit (Map<String, dynamic> responseMap) {
-  ///     print (responseMap.toString());
-  ///   }
+  /// Called by `callback` buttons with the collected responses, e.g.
+  ///
+  /// ```dart
+  /// onSubmit: (responses) => debugPrint(responses.toString()),
+  /// ```
 
-  final Function? onSubmit;
+  final void Function(Map<String, dynamic> responses)? onSubmit;
 
   const MarkdownWidgetBuilder({
     super.key,
@@ -94,31 +89,7 @@ class MarkdownWidgetBuilder extends StatefulWidget {
 }
 
 class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
-  // State maps for various widget types and their values.
-
-  final Map<String, String> _inputValues = {};
-  final Map<String, double> _sliderValues = {};
-  final Map<String, Map<String, dynamic>> _sliders = {};
-  final Map<String, String?> _radioValues = {};
-  final Map<String, Set<String>> _checkboxValues = {};
-  final Map<String, DateTime?> _dateValues = {};
-  final Map<String, String?> _dropdownValues = {};
-  final Map<String, List<String>> _dropdownOptions = {};
-  final Map<String, GlobalKey<InputFieldState>> _inputFieldKeys = {};
-  final Map<String, bool> _hiddenContentVisibility = {};
-
-  // Maps for hidden content and required widgets tracking.
-
-  final Map<String, String> _hiddenContentMap = {};
-  final Set<String> _requiredWidgets = {};
-
-  // Media player instances for video and audio.
-
-  final Map<String, Player> _videoPlayers = {};
-  final Map<String, AudioPlayer> _audioPlayers = {};
-
-  // Keeps track of the current page index if content is split into multiple
-  // pages.
+  final SurveyState _state = SurveyState();
 
   int _currentPage = 0;
 
@@ -128,145 +99,71 @@ class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
     MediaKit.ensureInitialized();
   }
 
-  @override
-  void dispose() {
-    // Dispose all video and audio players to release resources when the widget
-    // is removed.
-
-    _videoPlayers.forEach((key, player) {
-      player.dispose();
-    });
-    _audioPlayers.forEach((key, player) {
-      player.dispose();
-    });
-    super.dispose();
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
-  /// Builds the pages by parsing the content with CommandParser.
-  /// CommandParser returns a list of pages, each page containing a list of
-  /// widgets.
+  /// Parses the content into pages. There is always at least one page.
 
   List<List<Widget>> _buildPages() {
-    final parser = CommandParser(
+    final pages = CommandParser(
       context: context,
       content: widget.content,
-      fullContent: widget.content,
-      onMenuItemSelected: widget.onMenuItemSelected,
-      onSubmit: widget.onSubmit,
-      state: {
-        '_inputValues': _inputValues,
-        '_sliderValues': _sliderValues,
-        '_sliders': _sliders,
-        '_radioValues': _radioValues,
-        '_checkboxValues': _checkboxValues,
-        '_dateValues': _dateValues,
-        '_dropdownValues': _dropdownValues,
-        '_dropdownOptions': _dropdownOptions,
-        '_inputFieldKeys': _inputFieldKeys,
-        '_hiddenContentVisibility': _hiddenContentVisibility,
-        '_requiredWidgets': _requiredWidgets,
-        '_hiddenContentMap': _hiddenContentMap,
-      },
-      setStateCallback: () => setState(() {}),
-      surveyTitle: widget.title,
-    );
-
-    List<List<Widget>> pages = parser.parse();
-    if (pages.isEmpty) {
-      // If no pages are returned, at least have one empty page to avoid errors.
-
-      pages = [[]];
-    }
-    return pages;
+      state: _state,
+      config: SurveyConfig(
+        title: widget.title,
+        fullContent: widget.content,
+        submitUrl: widget.submitUrl,
+        onSubmit: widget.onSubmit,
+        onMenuItemSelected: widget.onMenuItemSelected,
+      ),
+      rebuild: _rebuild,
+    ).parse();
+    return pages.isEmpty ? [[]] : pages;
   }
 
-  /// Navigate to the next page if available.
+  void _goToPage(int index) => setState(() => _currentPage = index);
 
-  void _goToNextPage(int totalPages) {
-    if (_currentPage < totalPages - 1) {
-      setState(() {
-        _currentPage++;
-      });
-    }
-  }
-
-  /// Navigate to the previous page if available.
-
-  void _goToPrevPage() {
-    if (_currentPage > 0) {
-      setState(() {
-        _currentPage--;
-      });
-    }
-  }
-
-  /// Navigate directly to a specific page [index].
-
-  void _goToPage(int index) {
-    setState(() {
-      _currentPage = index;
-    });
-  }
-
-  /// Builds a navigation bar for pagination, allowing the user to move between
-  /// pages.
+  /// Builds a navigation bar for moving between pages.
 
   Widget _buildPageNavBar(BuildContext context, int totalPages) {
+    final colours = Theme.of(context).colorScheme;
+
     final prevButton = TextButton(
-      onPressed: _currentPage > 0 ? _goToPrevPage : null,
-      child: const Row(
-        children: [
-          Icon(Icons.chevron_left),
-          Text('Previous'),
-        ],
-      ),
+      onPressed: _currentPage > 0 ? () => _goToPage(_currentPage - 1) : null,
+      child: const Row(children: [Icon(Icons.chevron_left), Text('Previous')]),
     );
 
     final nextButton = TextButton(
       onPressed: _currentPage < totalPages - 1
-          ? () => _goToNextPage(totalPages)
+          ? () => _goToPage(_currentPage + 1)
           : null,
-      child: const Row(
-        children: [
-          Text('Next'),
-          Icon(Icons.chevron_right),
-        ],
-      ),
+      child: const Row(children: [Text('Next'), Icon(Icons.chevron_right)]),
     );
-
-    // Create a set of number buttons for direct page navigation.
 
     final numberButtons = List.generate(totalPages, (index) {
       final isSelected = index == _currentPage;
       return TextButton(
         onPressed: () => _goToPage(index),
         style: TextButton.styleFrom(
-          backgroundColor: isSelected ? Colors.lightBlueAccent : null,
+          backgroundColor: isSelected ? colours.primary : null,
           shape: const CircleBorder(),
         ),
         child: Text(
           '${index + 1}',
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.black,
+            color: isSelected ? colours.onPrimary : colours.onSurface,
           ),
         ),
       );
     });
 
-    // The nav bar is centered and scrollable if there are many pages.
-
     return Center(
-      child: FractionallySizedBox(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              prevButton,
-              ...numberButtons,
-              nextButton,
-            ],
-          ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [prevButton, ...numberButtons, nextButton],
         ),
       ),
     );
@@ -274,26 +171,27 @@ class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
 
   @override
   Widget build(BuildContext context) {
-    // Parse the pages every time build() is called to reflect any state
-    // changes.
+    // Parse on every build so the widgets reflect the latest responses.
 
     final pages = _buildPages();
-    final currentPageWidgets = pages[_currentPage];
 
-    // Show navigation only if multiple pages.
+    // The content may have changed and now have fewer pages.
 
+    _currentPage = _currentPage.clamp(0, pages.length - 1);
     final showPagination = pages.length > 1;
 
     return Center(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Display the widgets for the current page.
+          // The key gives each page its own widget states, so that a page
+          // never inherits the state of a widget at the same position on
+          // another page (e.g. an image or a timer).
 
-          ...currentPageWidgets,
-
-          // If pagination is needed, add spacing and the navigation bar.
-
+          KeyedSubtree(
+            key: ValueKey<int>(_currentPage),
+            child: Column(children: pages[_currentPage]),
+          ),
           if (showPagination) const SizedBox(height: 20),
           if (showPagination) _buildPageNavBar(context, pages.length),
         ],

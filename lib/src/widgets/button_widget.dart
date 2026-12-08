@@ -30,130 +30,116 @@
 
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart';
-import 'package:markdown_widget_builder/src/widgets/button_data_handler.dart';
-import 'package:markdown_widget_builder/src/widgets/button_validator.dart';
+import 'package:markdown_widget_builder/src/model/button_action.dart';
+import 'package:markdown_widget_builder/src/model/survey_config.dart';
+import 'package:markdown_widget_builder/src/model/survey_state.dart';
+import 'package:markdown_widget_builder/src/utils/response_saver.dart';
 
-/// A button widget that handles form submission and data saving.
+/// A button that checks the required inputs and then saves, submits or hands
+/// over the responses.
 
-class ButtonWidget extends StatefulWidget {
-  final String command;
-  final List<String> requiredWidgets;
-  final Map<String, dynamic> state;
-  final String surveyTitle;
-  final Function? onSubmit;
+class ButtonWidget extends StatelessWidget {
+  final String label;
+  final ButtonAction action;
+
+  /// The file name to suggest when saving, or the URL to submit to.
+
+  final String? target;
+
+  /// Inputs that must be answered before the action runs.
+
+  final List<String> requiredNames;
+
+  final SurveyState state;
+  final SurveyConfig config;
+
+  /// Called after validation so that error messages appear or disappear.
+
+  final VoidCallback onValidated;
 
   const ButtonWidget({
     super.key,
-    required this.command,
-    required this.requiredWidgets,
+    required this.label,
+    required this.action,
+    required this.requiredNames,
     required this.state,
-    required this.surveyTitle,
-    this.onSubmit,
+    required this.config,
+    required this.onValidated,
+    this.target,
   });
 
-  @override
-  State<ButtonWidget> createState() => _ButtonWidgetState();
-}
+  Future<void> _onPressed(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void show(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
 
-class _ButtonWidgetState extends State<ButtonWidget> {
-  late final String buttonText;
-  late final int actionType;
-  late final String actionParameter;
-  late TextEditingController _filenameController;
-
-  late final ButtonDataCollector _dataCollector;
-  late ButtonValidator _validator;
-  late ButtonDataSaver _dataSaver;
-
-  @override
-  void initState() {
-    super.initState();
-    _parseCommand();
-    _filenameController = TextEditingController(
-      text: ButtonDataSaver.generateFilename(widget.surveyTitle),
-    );
-    _dataCollector = ButtonDataCollector(widget.state);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _validator = ButtonValidator(
-      state: widget.state,
-      requiredWidgets: widget.requiredWidgets,
-      context: context,
-    );
-    _dataSaver = ButtonDataSaver(
-      context: context,
-      filenameController: _filenameController,
-    );
-  }
-
-  void _parseCommand() {
-    final buttonExp = RegExp(r'%% Button\((.+)\)', caseSensitive: false);
-    final buttonMatch = buttonExp.firstMatch(widget.command);
-
-    if (buttonMatch != null) {
-      final argsString = buttonMatch.group(1)!;
-      final args = parseButtonArguments(argsString);
-
-      if (args.isNotEmpty) {
-        buttonText = args.isNotEmpty ? args[0] : defaultButtonText;
-        actionType = args.length > 1 ? int.tryParse(args[1]) ?? 0 : 0;
-        actionParameter = args.length > 2 ? args[2] : defaultFileName;
-      } else {
-        buttonText = defaultButtonText;
-        actionType = 0;
-        actionParameter = defaultFileName;
-      }
-    } else {
-      buttonText = defaultButtonText;
-      actionType = 0;
-      actionParameter = defaultFileName;
-    }
-  }
-
-  Future<void> _handleButtonPress() async {
-    if (!_validator.validateRequiredWidgets()) {
+    final missing = state.validate(requiredNames);
+    onValidated();
+    if (missing.isNotEmpty) {
+      show(
+        'Please fill in all required fields: '
+        '${missing.map(state.describe).join(', ')}',
+      );
       return;
     }
 
-    final data = _dataCollector.collectData();
+    final responses = state.responses();
+    final saver = ResponseSaver(context);
 
-    if (actionType == 0) {
-      // Save the data locally as a JSON file.
-
-      await _dataSaver.saveDataLocally(data, widget.surveyTitle);
-    } else if (actionType == 1) {
-      // Submit the data to a URL.
-
-      await _dataSaver.submitDataToUrl(data, actionParameter);
-    } else if (actionType == 2) {
-      // Call the custom onSubmit function.
-
-      widget.onSubmit!(data);
-    } else {
-      // Invalid action type.
-
-      _showInvalidActionTypeMessage();
+    switch (action) {
+      case ButtonAction.save:
+        final name = target;
+        await saver.saveAsJson(
+          responses,
+          name == null
+              ? fileNameFor(config.title)
+              : (name.endsWith('.json') ? name : '$name.json'),
+        );
+      case ButtonAction.submit:
+        final url = target ?? config.submitUrl;
+        if (url == null || url.isEmpty) {
+          show('No submission URL is set for this button');
+          return;
+        }
+        await saver.submit(responses, url);
+      case ButtonAction.callback:
+        final onSubmit = config.onSubmit;
+        if (onSubmit == null) {
+          show('No onSubmit function is set for this survey');
+          return;
+        }
+        onSubmit(responses);
     }
-  }
-
-  void _showInvalidActionTypeMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Invalid action type')),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    // The whole document has been parsed by now, so every input is known.
+
+    final unknown = [
+      for (final name in requiredNames)
+        if (state.typeOf(name) == null) name,
+    ];
+
     return Center(
-      child: ElevatedButton(
-        onPressed: _handleButtonPress,
-        child: Text(buttonText),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton(
+            onPressed: () => _onPressed(context),
+            child: Text(label),
+          ),
+          if (unknown.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                'Required list names no input: ${unknown.join(', ')}',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
       ),
     );
   }

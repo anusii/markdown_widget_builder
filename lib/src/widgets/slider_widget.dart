@@ -29,13 +29,14 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor;
 
+/// A slider whose label shows the value with as many decimals as [step].
+
 class SliderWidget extends StatelessWidget {
-  final String name;
   final double value;
   final double min;
   final double max;
@@ -44,7 +45,6 @@ class SliderWidget extends StatelessWidget {
 
   const SliderWidget({
     super.key,
-    required this.name,
     required this.value,
     required this.min,
     required this.max,
@@ -52,17 +52,28 @@ class SliderWidget extends StatelessWidget {
     required this.onChanged,
   });
 
+  /// Number of decimal places needed to display multiples of [step].
+
+  static int _decimals(double step) {
+    final text = step.toString();
+    final dot = text.indexOf('.');
+    if (dot < 0 || text.endsWith('.0')) return 0;
+    return text.length - dot - 1;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final divisions = ((max - min) / step).round();
+
     return Center(
       child: FractionallySizedBox(
         widthFactor: contentWidthFactor,
         child: Slider(
-          value: value,
+          value: value.clamp(min, max),
           min: min,
           max: max,
-          divisions: ((max - min) / step).round(),
-          label: value.toStringAsFixed(0),
+          divisions: divisions > 0 ? divisions : null,
+          label: value.toStringAsFixed(_decimals(step)),
           onChanged: onChanged,
         ),
       ),

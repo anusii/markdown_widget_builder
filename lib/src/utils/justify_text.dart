@@ -29,17 +29,13 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Function to manually justify text.
 
 List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
   List<String> lines = text.split('\n');
   List<TextSpan> justifiedSpans = [];
-
-  // Update the style with black color.
-
-  TextStyle blackTextStyle = style.copyWith(color: Colors.black);
 
   for (String line in lines) {
     // Trim the line and check if it contains any whitespace.
@@ -60,7 +56,7 @@ List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
     }
 
     if (units.length <= 1) {
-      justifiedSpans.add(TextSpan(text: trimmedLine, style: blackTextStyle));
+      justifiedSpans.add(TextSpan(text: trimmedLine, style: style));
       continue;
     }
 
@@ -68,7 +64,7 @@ List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
 
     TextPainter textPainter = TextPainter(
       textDirection: TextDirection.ltr,
-      text: TextSpan(text: trimmedLine, style: blackTextStyle),
+      text: TextSpan(text: trimmedLine, style: style),
     );
 
     // Set the maximum width.
@@ -83,7 +79,7 @@ List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
     if (extraSpace <= 0) {
       // If there's no extra space, no need to adjust.
 
-      justifiedSpans.add(TextSpan(text: trimmedLine, style: blackTextStyle));
+      justifiedSpans.add(TextSpan(text: trimmedLine, style: style));
       continue;
     }
 
@@ -96,12 +92,10 @@ List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
 
     List<InlineSpan> spanChildren = [];
     for (int i = 0; i < units.length; i++) {
-      spanChildren.add(TextSpan(text: units[i], style: blackTextStyle));
+      spanChildren.add(TextSpan(text: units[i], style: style));
       if (i < units.length - 1) {
         spanChildren.add(
-          WidgetSpan(
-            child: SizedBox(width: additionalSpacePerGap),
-          ),
+          WidgetSpan(child: SizedBox(width: additionalSpacePerGap)),
         );
       }
     }

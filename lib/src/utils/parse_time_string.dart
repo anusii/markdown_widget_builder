@@ -29,29 +29,27 @@
 /// Authors: Tony Chen
 library;
 
-/// Parse the time string and return the total number of seconds.
-/// Supported formats include:
-/// - "1h30m45s"
-/// - "0h45m20s"
-/// - "45m20s"
-/// - "30s"
-/// - "1h 30m 45s"
-/// - "45m 20s"
+final RegExp _units = RegExp(
+  r'^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$',
+);
 
-int parseTimeString(String timeString) {
-  final timeRegExp =
-      RegExp(r'(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?', caseSensitive: false);
-  final match = timeRegExp.firstMatch(timeString);
-  if (match != null) {
-    final hours = int.tryParse(match.group(1) ?? '0') ?? 0;
-    final minutes = int.tryParse(match.group(2) ?? '0') ?? 0;
-    final seconds = int.tryParse(match.group(3) ?? '0') ?? 0;
+/// Parses a duration and returns the total number of seconds, or null if the
+/// text is not a valid, non-zero duration.
+///
+/// Accepted forms: "1h30m45s", "1h 30m 45s", "45m", "30s", or a plain number
+/// of seconds such as "90". Units are lower-case.
 
-    final totalSeconds = hours * 3600 + minutes * 60 + seconds;
-    return totalSeconds;
-  } else {
-    // If parsing fails, return 0.
+int? parseTimeString(String timeString) {
+  final text = timeString.trim();
+  if (text.isEmpty) return null;
 
-    return 0;
-  }
+  final plain = int.tryParse(text);
+  if (plain != null) return plain > 0 ? plain : null;
+
+  final match = _units.firstMatch(text);
+  if (match == null) return null;
+
+  int part(int group) => int.parse(match.group(group) ?? '0');
+  final total = part(1) * 3600 + part(2) * 60 + part(3);
+  return total > 0 ? total : null;
 }

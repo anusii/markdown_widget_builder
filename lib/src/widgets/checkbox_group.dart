@@ -29,147 +29,49 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/model/group_option.dart';
+import 'package:markdown_widget_builder/src/widgets/option_list.dart';
 
-class CheckboxGroup extends StatefulWidget {
-  final String name;
-  final List<Map<String, String?>> options;
+/// A group of checkboxes of which any number may be ticked.
+
+class CheckboxGroup extends StatelessWidget {
+  final List<GroupOption> options;
   final Set<String> selectedValues;
-  final bool isRequired;
-  final Function(Set<String> selectedValues, Set<String> hiddenContentIds)
-      onChanged;
+
+  /// Receives a new set each time; [selectedValues] is never changed.
+
+  final ValueChanged<Set<String>> onChanged;
 
   const CheckboxGroup({
     super.key,
-    required this.name,
     required this.options,
     required this.selectedValues,
     required this.onChanged,
-    this.isRequired = false,
   });
 
-  @override
-  State<CheckboxGroup> createState() => _CheckboxGroupState();
-}
-
-class _CheckboxGroupState extends State<CheckboxGroup> {
-  late Set<String> _selectedValues;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedValues = Set<String>.from(widget.selectedValues);
-  }
-
-  @override
-  void didUpdateWidget(CheckboxGroup oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.selectedValues != oldWidget.selectedValues) {
-      setState(() {
-        _selectedValues = Set<String>.from(widget.selectedValues);
-      });
-    }
-  }
-
-  void _onChanged(String value, bool? isChecked, String? hiddenContentId) {
-    setState(() {
-      if (isChecked == true) {
-        _selectedValues.add(value);
-      } else {
-        _selectedValues.remove(value);
-      }
-    });
-    Set<String> hiddenContentIds = {};
-    if (hiddenContentId != null) {
-      hiddenContentIds.add(hiddenContentId);
-    }
-    widget.onChanged(_selectedValues, hiddenContentIds);
+  void _toggle(String value, bool ticked) {
+    final next = Set<String>.of(selectedValues);
+    ticked ? next.add(value) : next.remove(value);
+    onChanged(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    // Get the font size of the text, default value is 14.0.
-
-    double fontSize = Theme.of(context).textTheme.bodyLarge?.fontSize ?? 14.0;
-
-    // Assume the line height is 1.2 times the font size.
-
-    double lineHeight = fontSize * 1.2;
-
-    // Calculate half line height.
-
-    double halfLineHeight = lineHeight / 2;
-
-    List<Widget> children = [];
-
-    if (widget.isRequired) {
-      children.add(
-        const Text(
-          '(Required)',
-          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-        ),
-      );
-      children.add(const SizedBox(height: 4.0));
-    }
-
-    children.addAll(
-      widget.options.map((option) {
-        bool isChecked = _selectedValues.contains(option['value']!);
-        return GestureDetector(
-          onTap: () {
-            _onChanged(option['value']!, !isChecked, option['hiddenContentId']);
-          },
-          child: Row(
-            // Align the checkbox and text vertically at the top.
-
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                value: isChecked,
-                onChanged: (bool? newValue) {
-                  _onChanged(
-                    option['value']!,
-                    newValue,
-                    option['hiddenContentId'],
-                  );
-                },
-              ),
-              Expanded(
-                child: Padding(
-                  // Add a small padding above the text to align with checkbox.
-
-                  padding: const EdgeInsets.only(top: 6.0),
-                  child: Text(
-                    option['label']!,
-                  ),
-                ),
-              ),
-            ],
+    return OptionList(
+      rows: [
+        for (final option in options)
+          OptionRow(
+            control: Checkbox(
+              value: selectedValues.contains(option.value),
+              onChanged: (ticked) => _toggle(option.value, ticked ?? false),
+            ),
+            label: option.label,
+            onTap: () =>
+                _toggle(option.value, !selectedValues.contains(option.value)),
           ),
-        );
-      }).toList(),
-    );
-
-    return Center(
-      child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Add a half line height of blank line before the first option.
-
-            if (widget.isRequired) SizedBox(height: halfLineHeight),
-            ...children,
-
-            // Add a half line height of blank line after the last option.
-
-            SizedBox(height: halfLineHeight),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

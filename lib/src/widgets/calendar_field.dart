@@ -29,19 +29,24 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor;
 
+/// A read-only text box showing a date, with a button that opens a date
+/// picker.
+
 class CalendarField extends StatefulWidget {
-  final String name;
+  /// Text shown inside the field's border, if any.
+
+  final String? label;
   final DateTime? initialDate;
   final ValueChanged<DateTime?> onDateSelected;
 
   const CalendarField({
     super.key,
-    required this.name,
+    this.label,
     this.initialDate,
     required this.onDateSelected,
   });
@@ -54,17 +59,19 @@ class _CalendarFieldState extends State<CalendarField> {
   DateTime? _selectedDate;
   late TextEditingController _controller;
 
+  /// The date as YYYY-MM-DD, or an empty string.
+
+  static String _format(DateTime? date) {
+    if (date == null) return '';
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
+    return '${date.year}-${twoDigits(date.month)}-${twoDigits(date.day)}';
+  }
+
   @override
   void initState() {
     super.initState();
     _selectedDate = widget.initialDate;
-    _controller = TextEditingController(
-      text: _selectedDate != null
-          ? '${_selectedDate!.year}-'
-              '${_selectedDate!.month.toString().padLeft(2, '0')}-'
-              '${_selectedDate!.day.toString().padLeft(2, '0')}'
-          : '',
-    );
+    _controller = TextEditingController(text: _format(_selectedDate));
   }
 
   @override
@@ -73,11 +80,7 @@ class _CalendarFieldState extends State<CalendarField> {
     if (widget.initialDate != oldWidget.initialDate) {
       setState(() {
         _selectedDate = widget.initialDate;
-        _controller.text = _selectedDate != null
-            ? '${_selectedDate!.year}-'
-                '${_selectedDate!.month.toString().padLeft(2, '0')}-'
-                '${_selectedDate!.day.toString().padLeft(2, '0')}'
-            : '';
+        _controller.text = _format(_selectedDate);
       });
     }
   }
@@ -105,9 +108,7 @@ class _CalendarFieldState extends State<CalendarField> {
                 Navigator.of(context).pop();
                 setState(() {
                   _selectedDate = DateTime.now();
-                  _controller.text = '${_selectedDate!.year}-'
-                      '${_selectedDate!.month.toString().padLeft(2, '0')}-'
-                      '${_selectedDate!.day.toString().padLeft(2, '0')}';
+                  _controller.text = _format(_selectedDate);
                 });
                 widget.onDateSelected(_selectedDate);
               },
@@ -120,9 +121,7 @@ class _CalendarFieldState extends State<CalendarField> {
     if (pickedDate != null && pickedDate != _selectedDate) {
       setState(() {
         _selectedDate = pickedDate;
-        _controller.text = '${_selectedDate!.year}-'
-            '${_selectedDate!.month.toString().padLeft(2, '0')}-'
-            '${_selectedDate!.day.toString().padLeft(2, '0')}';
+        _controller.text = _format(_selectedDate);
       });
       widget.onDateSelected(_selectedDate);
     }
@@ -138,6 +137,7 @@ class _CalendarFieldState extends State<CalendarField> {
           child: TextFormField(
             readOnly: true,
             decoration: InputDecoration(
+              labelText: widget.label,
               border: const OutlineInputBorder(),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.calendar_today),

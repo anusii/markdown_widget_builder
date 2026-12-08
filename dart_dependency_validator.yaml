@@ -1,2 +1,3 @@
 ignore:
   - cupertino_icons  # An asset repository.
+  - media_kit_libs_video  # Native video libraries for media_kit; not imported.

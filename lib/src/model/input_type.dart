@@ -1,8 +1,6 @@
-/// Pagination widget.
+/// The kinds of input a survey can contain.
 ///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
-///
-/// Copyright (C) 2024, Software Innovation Institute, ANU.
+/// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
 /// Licensed under the MIT License (the "License").
 ///
@@ -27,47 +25,28 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
-import 'package:flutter/material.dart';
+/// The kinds of input a survey can contain.
 
-/// This widget shows pagination widgets (Prev, Next) and current page
-/// information.
+enum InputType {
+  inputSL('InputSL'),
+  inputML('InputML'),
+  calendar('Calendar'),
+  dropdown('Dropdown'),
+  slider('Slider', needsInteraction: true),
+  radio('Radio'),
+  checkbox('Checkbox');
 
-class PageBreakWidget extends StatelessWidget {
-  final int currentPage;
-  final int totalPages;
-  final VoidCallback onNext;
-  final VoidCallback onPrev;
+  const InputType(this.command, {this.needsInteraction = false});
 
-  const PageBreakWidget({
-    super.key,
-    required this.currentPage,
-    required this.totalPages,
-    required this.onNext,
-    required this.onPrev,
-  });
+  /// The command that creates this kind of input.
 
-  @override
-  Widget build(BuildContext context) {
-    bool isFirstPage = currentPage == 0;
-    bool isLastPage = currentPage == totalPages - 1;
+  final String command;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ElevatedButton(
-          onPressed: isFirstPage ? null : onPrev,
-          child: const Text('Prev'),
-        ),
-        const SizedBox(width: 20),
-        Text('Page ${currentPage + 1} of $totalPages'),
-        const SizedBox(width: 20),
-        ElevatedButton(
-          onPressed: isLastPage ? null : onNext,
-          child: const Text('Next'),
-        ),
-      ],
-    );
-  }
+  /// Whether the input counts as answered only after the user has changed it.
+  /// A slider always holds a value, so it must be moved at least once.
+
+  final bool needsInteraction;
 }

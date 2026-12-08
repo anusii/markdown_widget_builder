@@ -1,8 +1,29 @@
-# Example Usage of MarkdownWidgets
+# Markdown Widget Builder Example
 
-See (lib/main.dart) for a simple example.
+An app that opens `assets/markdown/surveys.md` with `MarkdownWidgetBuilder`.
+Its menu lists six surveys, each showing part of the package:
 
-Run it with:
+| Survey         | Shows                                                    |
+|----------------|----------------------------------------------------------|
+| Choices        | Calendar, dropdown, radio buttons, checkboxes, follow-up |
+|                | questions, and Save and Submit buttons                   |
+| Sliders        | Default, positional, named and negative sliders, and a   |
+|                | required slider                                          |
+| Text           | Markdown, description boxes, headings, alignment, page   |
+|                | breaks, text inputs and a `callback` button              |
+| Media          | Video, audio, images and a countdown timer               |
+| New Syntax     | Named and omitted parameters, labels, quotes, escapes    |
+|                | and follow-up questions inside follow-up questions       |
+| Retired Syntax | Forms that worked before 0.0.14, each shown as an error  |
+|                | box with the form to use now                             |
+
+The app's code is in `lib/main.dart`. It gives the widget:
+
+- `submitUrl`, used by Submit buttons that have no URL of their own;
+- `onSubmit`, which shows the answers of a `callback` button in a dialogue;
+- `onMenuItemSelected`, which opens a menu item on a new page.
+
+## Running
 
 ```bash
 cd example
@@ -10,32 +31,20 @@ flutter create .
 flutter run
 ```
 
-If you want to test submitting the form results to the server via
-POST, please run `make server` first. The server requires python
-installed and the python packages flask and flask_cors installed.
+To try the Submit buttons, start the test server first. It needs Python with
+the `flask` and `flask_cors` packages, and listens at
+`http://127.0.0.1:8081/receive-json`.
 
-## Config File
+```bash
+make server
+```
 
-Users can customise the paths for markdown files and media files by modifying
-the `md_config.json` file. The `md_config.json` file is located in the `assets`
-folder.
+## Choosing the Files
 
-The `md_config.json` file contains the following fields:
-
-- `markdown`: The path and the type of the markdown file.
-- `media`: The path and the type of the media file.
-
-The path field supports both relative and absolute paths. If the path is
-relative, the path is relative to the same level directory of app file, which
-may be the debug folder or the release folder. The markdown file and media
-file should be copied into the folder before running the app.
-
-When the paths for the markdown file and media files are not specified in the
-`md_config.json` file, the app will load the `assets/markdown/surveys.md`
-markdown file and the media files under `assets/markdown/media/` after running
-by default.
-
-The following is the md_config.json file in this scenario.
+By default the app passes its paths in code (see below). To set them in a
+file instead, create `assets/markdown/md_config.json` and list it under
+`assets` in `pubspec.yaml`; the line is there, commented out. The file has
+this shape:
 
 ```json
 {
@@ -48,32 +57,13 @@ The following is the md_config.json file in this scenario.
 }
 ```
 
-Note: When files are located in Flutter's assets directory, the app cannot
-monitor changes to these files, and therefore, it cannot perform hot reload on
-the file contents. Restarting the app is required to load the updated file
-contents. However, if the user specifies the exact file paths in the
-`md_config.json` file, the app can monitor changes to the files and perform hot
-reload on their contents.
+An empty path uses the bundled `assets/markdown/surveys.md` and
+`assets/markdown/media/`. Files in the app's assets cannot be watched, so
+restart the app after changing them.
 
-If we manually specify the file location in md_config.json, this location will
-override the default file location. The `md_config.json` file supports both
-absolute and relative paths. If a relative path is specified, it is relative to
-the directory where the app is located. For macOS, this would be
-`/Users/someone/.../markdown_widget_builder/example/build/macos/Build/Products/Debug/surveys.md`.
-Below is an example of the md_config.json file used in this scenario.
-
-```json
-{
-  "markdown": {
-    "path": "surveys.md"
-  },
-  "media": {
-    "path": "media"
-  }
-}
-```
-
-We can also specify the absolute path of the files as below.
+A path may be absolute, or relative to the folder the app runs from. On
+macOS that is `example/build/macos/Build/Products/Debug/`, so copy the files
+there before running.
 
 ```json
 {
@@ -86,29 +76,19 @@ We can also specify the absolute path of the files as below.
 }
 ```
 
-If the specified file or folder does not exist, a dialogue box will prompt
-the user, and the default files in the `assets/markdown/` directory will be
-loaded.
+A survey loaded from a path is watched, and the page updates when the file is
+saved. If a path does not exist, the app says so and falls back to the
+bundled files; if those are missing too, it shows an error.
 
-If the default markdown file is also missing, the app will display an error
-message on the page.
+## Passing the Paths in Code
 
-## Use interface to pass parameters to the package
-
-The package provides a simple interface to pass parameters to the package. If
-the `md_config.json` file is not specified, the package will use the interface
-to pass the parameters. The interface is as follows:
+Without `md_config.json`, the app uses the map it passes to
+`loadConfigFromAssets` as `configMapFromApi`. It has the same shape, and
+empty paths mean the bundled files:
 
 ```dart
-  final fallbackMap = {
-    "markdown": {"path": ""},
-    "media": {"path": ""}
-  };
+final fallbackMap = {
+  'markdown': {'path': ''},
+  'media': {'path': ''},
+};
 ```
-
-The `fallbackMap` is a map that contains the default values for the markdown and
-media files. The `path` field is the path to the markdown file and media
-files. The `path` field supports both relative and absolute paths. If the path
-is relative, the path is relative to the same level directory of app file,
-which may be the debug folder or the release folder. The markdown file and
-media file should be copied into the folder before running the app.

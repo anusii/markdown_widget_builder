@@ -31,11 +31,19 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/markdown_widget_builder.dart';
+
+/// Where the Submit buttons without a URL of their own send the answers.
+/// Start the test server with `make server`.
+
+const String _submitUrl = 'http://127.0.0.1:8081/receive-json';
+
+const String _pageTitle = 'Markdown Widget Builder Example';
 
 void main() {
   runApp(const MyApp());
@@ -156,53 +164,28 @@ class _MarkdownExamplePageState extends State<MarkdownExamplePage> {
     // If still loading config, show a loading indicator.
 
     if (_isLoadingConfig) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     // If loading config had an error, show an error message.
 
     if (_configLoadError != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Markdown Widgets Example')),
-        body: Center(
-          child: Text('Error: $_configLoadError'),
-        ),
+        appBar: AppBar(title: const Text(_pageTitle)),
+        body: Center(child: Text('Error: $_configLoadError')),
       );
     }
 
     // If config is successfully loaded, show main UI.
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Markdown Widgets Example'),
-      ),
-      body: SingleChildScrollView(
-        child: MarkdownWidgetBuilder(
-          content: _markdownContent,
-          title: 'Sample Markdown',
-          onMenuItemSelected: (selectedTitle, selectedContent) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MarkdownDetailPage(
-                  title: selectedTitle,
-                  content: selectedContent,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+      appBar: AppBar(title: const Text(_pageTitle)),
+      body: SurveyView(title: 'Sample Markdown', content: _markdownContent),
     );
   }
 }
 
-/// A StatelessWidget that displays detailed markdown content.
-///
-/// This page is navigated to when a menu item is selected in the
-/// MarkdownWidgetBuilder.
+/// A page showing one survey, opened from the menu.
 
 class MarkdownDetailPage extends StatelessWidget {
   final String title;
@@ -217,25 +200,62 @@ class MarkdownDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
-      body: SingleChildScrollView(
-        child: MarkdownWidgetBuilder(
-          content: content,
-          title: title,
-          onMenuItemSelected: (selectedTitle, selectedContent) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MarkdownDetailPage(
-                  title: selectedTitle,
-                  content: selectedContent,
-                ),
+      appBar: AppBar(title: Text(title)),
+      body: SurveyView(title: title, content: content),
+    );
+  }
+}
+
+/// A scrolling survey. Menu items open a [MarkdownDetailPage], and the
+/// buttons submit to [_submitUrl] or show the answers in a dialogue.
+
+class SurveyView extends StatelessWidget {
+  final String title;
+  final String content;
+
+  const SurveyView({super.key, required this.title, required this.content});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: MarkdownWidgetBuilder(
+        content: content,
+        title: title,
+        submitUrl: _submitUrl,
+        onSubmit: (responses) => _showResponses(context, responses),
+        onMenuItemSelected: (selectedTitle, selectedContent) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => MarkdownDetailPage(
+                title: selectedTitle,
+                content: selectedContent,
               ),
-            );
-          },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Shows the answers passed to `onSubmit` by a `callback` button.
+
+  void _showResponses(BuildContext context, Map<String, dynamic> responses) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Answers'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            const JsonEncoder.withIndent('  ').convert(responses),
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }

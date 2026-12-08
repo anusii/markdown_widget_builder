@@ -1,243 +1,197 @@
 %% Menu-Begin
-- Survey 1
-- Survey 2
-- Survey 3
-- Survey 4
+- Choices
+- Sliders
+- Text
+- Media
+- New Syntax
+- Retired Syntax
 %% Menu-End
 
-## Survey 1
+## Choices
 
 %% Description-Begin
-This survey is an example survey about **selection widgets**, including a date
-pickers, a dropdown menu, some radio buttons and checkboxes.
+This survey shows the **selection widgets**: a date picker, a dropdown menu,
+radio buttons and checkboxes, and follow-up questions that appear only when a
+particular option is chosen.
 %% Description-End
 
 %% EmptyLine
 
-Please select a date from the date picker.
+1. When did you last visit the campus? (Required for saving)
 
-%% Calendar(Date)
-
-%% EmptyLine
-
-Please select an option from the dropdown menu.
-
-%% Dropdown(Dropdown Menu)
-- Option 1
-- Option 2
-- Option 3
-- Option 4
+%% Calendar(last_visit, label=Date of last visit)
 
 %% EmptyLine
 
-1. This is Question 1. The following four options belong to the same group.
-   Only one option can be selected.
+2. Which building did you visit? (Required for saving)
 
-%% Radio(Question 1,1,"Option 1. This is a long option that may wrap to the next
-line if it needs to. When wrapping it does so indented to align the paragraph.
-This example also demonstrates the use of escape characters, such as \".")
-
-%% Radio(Question 1,2,"Option 2. Escape characters can also be used in the
-label, such as \( and \).")
-
-%% Radio(Question 1,3,"Option 3")
-
-%% Radio(Question 1,4,"Option 4")
+%% Dropdown(building, label=Building)
+- Hancock Library
+- Birch Building
+- Chifley Library
+- Somewhere else
 
 %% EmptyLine
 
-2. This is Question 2. Only one option can be selected. The following four 
-   options belong to a different group from Question 1, and the user's 
-   selections for these two groups are independent and will not affect each 
-   other. 
+3. How did you travel to campus? Only one option can be chosen. (Required)
 
-%% Radio(Question 2,1,"Option 1. If you choose this option, you will need to 
-answer a follow-up question.",Hidden 1)
+%% Radio(travel, walk, Walk)
 
-%% Radio(Question 2,2,"Option 2. If you choose this option, you will need to
-answer another follow-up question.",Hidden 2)
+%% Radio(travel, bike, Bike)
 
-%% Radio(Question 2,3,"Option 3")
+%% Radio(travel, bus, Bus or light rail)
 
-%% Radio(Question 2,4,"Option 4")
+%% Radio(travel, car, Car, hidden=car_details)
 
-%% Hidden-Begin(Hidden 1)
-This is a follow-up question for Option 1.
-%% InputML(Question 2.1)
+%% Radio(travel, other, "Something else. This is a long label that wraps
+onto the next line if it needs to. When it wraps, it stays aligned with the
+first line. It contains commas, so it is written in quotes.",
+hidden=travel_other)
+
+%% Hidden-Begin(car_details)
+You chose **Car**, so this follow-up question appears.
+%% InputSL(car_park, label=Where did you park?)
 %% Hidden-End
 
-%% Hidden-Begin(Hidden 2)
-This is a follow-up question for Option 2.
-%% InputML(Question 2.2)
+%% Hidden-Begin(travel_other)
+You chose **Something else**, so this follow-up question appears.
+%% InputSL(travel_detail, label=How did you travel?)
 %% Hidden-End
 
 %% EmptyLine
 
-3. The following are two groups of checkboxes. This is Question 3. Multiple 
-   options can be selected.
+4. Which facilities did you use? Choose all that apply. (Required for
+   submitting)
 
-%% Checkbox(Question 3,1,"Option 1 This is a long option that may wrap to the
-next line if it needs to. When wrapping it does so indented to align the
-paragraph. This example also demonstrates the use of escape characters, such
-as \".")
+%% Checkbox(facilities, library, Library)
 
-%% Checkbox(Question 3,2,"Option 2. If you choose this option, you will need to
-answer another follow-up question.",Hidden 3)
+%% Checkbox(facilities, lab, Computer lab (level 2))
 
-%% Checkbox(Question 3,3,"Option 3")
+%% Checkbox(facilities, food, Café\, shop or bar)
 
-%% Checkbox(Question 3,4,"Option 4")
+%% Checkbox(facilities, gym, Gym, hidden=gym_details)
 
-%% Checkbox(Question 3,5,"Option 5")
-
-%% Checkbox(Question 3,6,"Option 6")
-
-%% Hidden-Begin(Hidden 3)
-This is a follow-up question for Option 2.
-%% InputML(Question 3.2)
+%% Hidden-Begin(gym_details)
+You ticked **Gym**, so this follow-up question appears.
+%% Slider(gym_visits, 0, 7, step=1)
 %% Hidden-End
-
-%% EmptyLine
-
-4. This is Question 4. Multiple options can be selected as well. (Required)
-
-%% Checkbox(Question 4,1,"Option 1")
-
-%% Checkbox(Question 4,2,"Option 2")
-
-%% Checkbox(Question 4,3,"Option 3")
-
-%% Checkbox(Question 4,4,"Option 4")
-
-%% Checkbox(Question 4,5,"Option 5")
-
-%% Checkbox(Question 4,6,"Option 6")
-
-%% EmptyLine
 
 %% EmptyLine
 
 %% Description-Begin
-The following is a group of buttons, including a **Save** button and a
-**Submit** button.
+The **Save** button saves the answers to a JSON file named after the survey.
+The **Submit** button sends them to a URL as JSON. Start the test server with
+`make server` in the example folder before submitting.
 
-The **Save** button is used to collect all the data filled in by the user in the
-survey form and save it to a local JSON file, with the default file name
-being the survey's title.
-
-The **Submit** button is used to send the user-filled data to a specified URL
-via a POST request. Before submitting, please make sure the data receiving
-server is running.
+Answers inside a follow-up question that is closed are left out.
 %% Description-End
 
 %% EmptyLine
 
-For saving the data to a local JSON file, the date, the dropdown menu and
-Questions 1 and 4 are required.
-
-%% Button-Begin(Save,0)
-- Date
-- Dropdown Menu
-- Question 1
-- Question 4
+%% Button-Begin(Save, save)
+- last_visit
+- building
+- travel
 %% Button-End
 
 %% EmptyLine
 
-For submitting the data to a server, Question 1, Question 2 and Question 4 are
-required.
-
-%% Button-Begin(Submit,1,http://127.0.0.1:8081/receive-json)
-- Question 1
-- Question 2
-- Question 4
+%% Button-Begin(Submit, submit, http://127.0.0.1:8081/receive-json)
+- travel
+- facilities
 %% Button-End
 
 %% EmptyLine
 
-## Survey 2
+## Sliders
 
 %% Description-Begin
-The following is a group of **selection sliders**.
-
-In this group of sliders, the survey form designer can customise the maximum 
-value, minimum value, default value, and step length of the sliders. They can
-also use text formatting commands to add labels to the sliders.
+This survey shows **sliders**. The author chooses the lowest and highest
+values, the starting value and the step. Every value except the name is
+optional.
 %% Description-End
 
 %% EmptyLine
 
-1. How would you describe your current mood?
+1. How would you describe your mood right now? (Required)
 
-   This example includes a group 
-   of emojis that are evenly distributed at both ends, as well as a slider with 
-   a range from 0 to 100.
+   This slider runs from 0 to 100, the default range. A required slider must
+   be moved before the survey can be saved.
 
 %% H1Justify-Begin😭☹️🙂️😄%% H1Justify-End
 
-%% Slider(Question 1,0,100,0,1)
+%% Slider(mood)
 
 %% EmptyLine
 
-2. How would you rate your satisfaction with us?
+2. How satisfied are you with us?
 
-   In this example, the minimum value that the user can select is 1, the 
-   maximum value is 5, and the default value is 3.
+   All five values are given by position: the name, lowest 1, highest 5,
+   starting at 3, in steps of 1.
 
 %% AlignJustify-Begin  12345  %% AlignJustify-End
 
-%% Slider(Question 2,1,5,3,1)
+%% Slider(satisfaction, 1, 5, 3, 1)
 
 %% EmptyLine
 
-3. This example allows the user to select values in increments of 5. The
-   minimum value is 0, the maximum value is 50, and the default value is 0.
+3. How many minutes did you spend outdoors today?
 
-%% Slider(Question 3,0,50,0,5)
+   Named values may be given in any order. Here the highest value is 120 and
+   the step is 15; the lowest and starting values take the default of 0.
 
-%% EmptyLine
-
-%% EmptyLine
+%% Slider(outdoors, step=15, max=120)
 
 %% EmptyLine
 
-For both saving the data to a local JSON file and submitting the data to a 
-server, no question is required.
+4. What was the temperature this morning, in °C?
 
-%% Button-Begin(Save,0)
-%% Button-End
+   Values may be negative or decimal.
 
-%% EmptyLine
-
-%% Button-Begin(Submit,1,http://127.0.0.1:8081/receive-json)
-%% Button-End
-
-%% EmptyLine
-
-## Survey 3
-
-%% Description-Begin
-The following is an example of a group of **text tools**, including formatted
-text marked with Markdown syntax, single-line and multi-line text input boxes,
-hyperlinks, text alignment tools, and heading text of different font sizes with
-alignment options.
-%% Description-End
-
-%% EmptyLine
-
-This paragraph is marked with **Markdown** syntax. You can click
-[here](https://www.markdownguide.org/basic-syntax/) to learn more about _Markdown_.
+%% Slider(temperature, -10, 40, value=15, step=0.5)
 
 %% EmptyLine
 
 %% Description-Begin
-This is a description box. It also supports **Markdown formatted** text
-including [hyperlinks](https://www.markdownguide.org/basic-syntax/).
+The **Save** button needs the mood slider to be moved. The **Submit** button
+has no URL of its own, so it uses the `submitUrl` the app gives the widget.
 %% Description-End
 
 %% EmptyLine
 
-Next is a set of text examples with different font sizes and alignment options.
+%% Button-Begin(Save, save)
+- mood
+%% Button-End
+
+%% EmptyLine
+
+%% Button(Submit, submit)
+
+%% EmptyLine
+
+## Text
+
+%% Description-Begin
+This survey shows the **text tools**: markdown formatting, description boxes,
+headings, text alignment, page breaks and text inputs.
+%% Description-End
+
+%% EmptyLine
+
+This paragraph uses **markdown** formatting. Click
+[here](https://www.markdownguide.org/basic-syntax/) to learn more about
+_markdown_.
+
+%% EmptyLine
+
+%% Description-Begin
+This is a description box. It also supports **markdown formatting**, including
+[links](https://www.markdownguide.org/basic-syntax/).
+%% Description-End
+
+%% EmptyLine
+
+Next are headings of each size, and text with each alignment.
 
 %% H1Left-Begin Heading 1 %% H1Left-End
 
@@ -253,146 +207,62 @@ Next is a set of text examples with different font sizes and alignment options.
 
 %% AlignLeft-Begin Left-aligned text %% AlignLeft-End
 
-%% AlignCenter-Begin Center-aligned text %% AlignCenter-End
+%% AlignCenter-Begin Centred text %% AlignCenter-End
 
 %% AlignRight-Begin Right-aligned text %% AlignRight-End
 
-%% AlignJustify-Begin Text justified with words evenly distributed at both ends.
-%% AlignJustify-End
+%% AlignJustify-Begin Justified text, with the words spread evenly across the
+line. %% AlignJustify-End
 
 %% PageBreak
 
 %% Description-Begin
-The following is a single-line input field and a multiple-line input field.
+The text inputs are on this page. The name of an input is the key of its
+answer in the output; the label is the text shown in the box.
 %% Description-End
 
 %% EmptyLine
 
-1. What is your name?
+1. What is your name? (Required)
 
-   This is an example of a single-line input box. Users can type or paste,
-   but they can only enter a single line of text.
+   A single-line input: people can type or paste one line of text.
 
-%% InputSL(Question 1)
+%% InputSL(full_name, label=Your name)
 
 %% EmptyLine
 
 2. Do you have any feedback or suggestions?
 
-   This is an example of a multiple-line input box. Users can enter multiple
-   lines of text.
+   A multi-line input: people can write several lines.
 
-%% InputML(Question 2)
-
-%% PageBreak
-
-3. This is Question 3. The following four options belong to the same group.
-   Only one option can be selected. (Required)
-
-%% Radio(Question 3,1,"Option 1 This is a long option that may wrap to the next
-line if it needs to. When wrapping it does so indented to align the paragraph.
-This example also demonstrates the use of escape characters, such as \".")
-
-%% Radio(Question 3,2,"Option 2")
-
-%% Radio(Question 3,3,"Option 3")
-
-%% Radio(Question 3,4,"Option 4")
+%% InputML(feedback, label=Your feedback)
 
 %% EmptyLine
-
-4. This is Question 4. Only one option can be selected. The following four
-   options belong to a different group from Question 1, and the user's
-   selections for these two groups are independent and will not affect each
-   other.
-
-%% Radio(Question 4,1,"Option 1. If you choose this option, you will need to
-answer a follow-up question.",Hidden 1)
-
-%% Radio(Question 4,2,"Option 2. If you choose this option, you will need to
-answer another follow-up question.",Hidden 2)
-
-%% Radio(Question 4,3,"Option 3")
-
-%% Radio(Question 4,4,"Option 4")
-
-%% Hidden-Begin(Hidden 1)
-This is a follow-up question for Option 1.
-%% InputML(Question 4.1)
-%% Hidden-End
-
-%% Hidden-Begin(Hidden 2)
-This is a follow-up question for Option 2.
-%% InputML(Question 4.2)
-%% Hidden-End
-
-%% EmptyLine
-
-5. The following are two groups of checkboxes. This is Question 5. Multiple
-   options can be selected.
-
-%% Checkbox(Question 5,1,"Option 1 This is a long option that may wrap to the
-next line if it needs to. When wrapping it does so indented to align the
-paragraph. This example also demonstrates the use of escape characters, such
-as \".")
-
-%% Checkbox(Question 5,2,"Option 2. If you choose this option, you will need to
-answer another follow-up question.",Hidden 3)
-
-%% Checkbox(Question 5,3,"Option 3")
-
-%% Checkbox(Question 5,4,"Option 4")
-
-%% Checkbox(Question 5,5,"Option 5")
-
-%% Checkbox(Question 5,6,"Option 6")
-
-%% Hidden-Begin(Hidden 3)
-This is a follow-up question for Option 2.
-%% InputML(Question 5.2)
-%% Hidden-End
-
-%% EmptyLine
-
-%% EmptyLine
-
-%% EmptyLine
-
-For both saving the data to a local JSON file and submitting the data to a
-server, Question 1 is required.
-
-%% Button-Begin(Save,0)
-- Question 1
-- Question 2
-- Question 3
-- Question 4
-- Question 5
-%% Button-End
-
-%% EmptyLine
-
-%% Button-Begin(Submit,1,http://127.0.0.1:8081/receive-json)
-- Question 1
-- Question 2
-- Question 3
-- Question 4
-- Question 5
-%% Button-End
-
-%% EmptyLine
-
-## Survey 4
 
 %% Description-Begin
-The following is a group of **multimedia tools**, including audio, video, and
-images. These tools can be used to enhance the user experience, add context to
-questions, or provide instructions for filling in the survey.
+The **Show answers** button passes the answers to the app's `onSubmit`
+function. This example app shows them in a dialogue.
 %% Description-End
 
 %% EmptyLine
 
-1. The following is a sample video. It could be an instructional video or a
-   video related to the survey content.
+%% Button-Begin(Show answers, callback)
+- full_name
+%% Button-End
+
+%% EmptyLine
+
+## Media
+
+%% Description-Begin
+This survey shows the **media tools**: video, audio, images and a countdown
+timer. They can add context to questions or give instructions.
+%% Description-End
+
+%% EmptyLine
+
+1. A sample video. It could be an instructional video or one related to the
+   survey.
 
 %% EmptyLine
 
@@ -403,20 +273,16 @@ questions, or provide instructions for filling in the survey.
 
 %% EmptyLine
 
-2. The following is a sample audio. It could be a voice message, background
-   music, or an audio clip related to the survey content.
+2. A sample audio clip. It could be a voice message, background music or a
+   recording related to the survey.
 
 %% Audio(sample_audio.mp3)
 
 %% EmptyLine
 
-3. The following is a sample image. We can use images to enhance the user
-experience, or to add context for questions in a survey. The *Original* image 
-here means the image is rendered to the width that spans the entire width of
-the survey form, maintaining its aspect ratio. The *Resized* image below is
-resized to a specific size, being 400 x 300 and 133 x 100 in this case. Note 
-that in resizing the image, the aspect ratio is maintained, scaling the width
-according to the image height.
+3. A sample image. The *Original* image fills the width of the form and keeps
+   its aspect ratio. The *Resized* images are given a width and height; the
+   aspect ratio is still kept, so the width follows the height.
 
 %% EmptyLine
 
@@ -428,26 +294,154 @@ according to the image height.
 
 %% AlignCenter-Begin Resized (400 x 300) %% AlignCenter-End
 
-%% Image(sample_image.jpg,400,300)
+%% Image(sample_image.jpg, 400, 300)
 
 %% EmptyLine
 
 %% AlignCenter-Begin Resized (133 x 100) %% AlignCenter-End
 
-%% Image(sample_image.jpg,133,100)
+%% Image(sample_image.jpg, width=133, height=100)
 
 %% EmptyLine
 
-%% EmptyLine
+4. A countdown timer of one and a half minutes.
+
+%% Timer(1m30s)
 
 %% EmptyLine
 
-%% Button-Begin(Save,0)
-%% Button-End
+## New Syntax
+
+%% Description-Begin
+This survey shows what version 0.0.14 adds to the command syntax: named and
+optional parameters, labels, quotes and escapes, names in any alphabet and
+follow-up questions inside follow-up questions.
+%% Description-End
 
 %% EmptyLine
 
-%% Button-Begin(Submit,1,http://127.0.0.1:8081/receive-json)
-%% Button-End
+1. **Named parameters in any order.** After any positional values, parameters
+   may be named and given in any order.
+
+%% Slider(max=10, name=energy, value=5)
 
 %% EmptyLine
+
+2. **Omitted values.** An empty value is left out and takes its default.
+   This slider runs from 0 (the default) to 12 in steps of 0.5.
+
+%% Slider(sleep_hours, , 12, , 0.5)
+
+%% EmptyLine
+
+3. **Names and labels.** A name may contain letters from any alphabet, digits,
+   `_`, `-` and `.`, but no spaces. Put the text people read in the label.
+
+%% InputSL(café_name, label=Your favourite café (on or off campus))
+
+%% EmptyLine
+
+4. **Quotes and escapes.** Quote a value that contains a comma, or escape the
+   comma. Balanced brackets need nothing; a lone bracket is escaped.
+
+%% Checkbox(snacks, nuts, "Nuts, seeds or dried fruit")
+
+%% Checkbox(snacks, fruit, Fruit\, fresh or tinned)
+
+%% Checkbox(snacks, bar, 'A muesli bar (the "healthy" kind)')
+
+%% Checkbox(snacks, other, Something else :\))
+
+%% Checkbox(snacks, none, Nothing\nI skipped snacks today)
+
+%% EmptyLine
+
+5. **Follow-up questions inside follow-up questions.** Choose *Yes*, then
+   *With milk*.
+
+   Do you drink coffee?
+
+%% Radio(coffee, yes, Yes, hidden=coffee_more)
+
+%% Radio(coffee, no, No)
+
+%% Hidden-Begin(coffee_more)
+How do you take it?
+
+%% Radio(coffee_style, black, Black)
+
+%% Radio(coffee_style, milk, With milk, hidden=milk_kind)
+
+%% Hidden-Begin(milk_kind)
+%% Dropdown(milk, label=Which milk?)
+- Dairy
+- Oat
+- Soy
+%% Hidden-End
+%% Hidden-End
+
+%% EmptyLine
+
+6. **Named button types.** Buttons are `save`, `submit` or `callback`. This
+   one saves the answers, suggesting the file name `new_syntax.json`.
+
+%% Button(label=Save, type=save, target=new_syntax)
+
+%% EmptyLine
+
+%% Button(Show answers, callback)
+
+%% EmptyLine
+
+## Retired Syntax
+
+%% Description-Begin
+Each command on this page is written in a form that worked before version
+0.0.14 and is no longer accepted. Instead of a widget, each shows a red box
+with its source and the reason. The line under each box gives the form to use
+now.
+%% Description-End
+
+%% EmptyLine
+
+1. Command names are case-sensitive.
+
+%% inputsl(name)
+
+Now: \%% InputSL(name)
+
+%% EmptyLine
+
+2. Input names may not contain spaces. Put readable text in the label.
+
+%% InputSL(Your Name)
+
+Now: \%% InputSL(your_name, label=Your Name)
+
+%% EmptyLine
+
+3. Hidden section ids may not contain spaces either.
+
+%% Radio(pet, dog, Dog, Hidden 1)
+
+%% Hidden-Begin(Hidden 1)
+What is your dog's name?
+%% Hidden-End
+
+Now: \%% Radio(pet, dog, Dog, hidden_1) and \%% Hidden-Begin(hidden_1)
+
+%% EmptyLine
+
+4. Button types are words, not numbers.
+
+%% Button(Save, 0)
+
+Now: \%% Button(Save, save). Use submit for 1 and callback for 2.
+
+%% EmptyLine
+
+5. A timer needs a time it can read; it no longer counts from zero.
+
+%% Timer(soon)
+
+Now: \%% Timer(5m)

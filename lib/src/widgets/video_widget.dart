@@ -29,20 +29,17 @@
 /// Authors: Tony Chen
 library;
 
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor, mediaPath;
-import 'package:markdown_widget_builder/src/utils/platform_io.dart'
-    if (dart.library.html) 'package:markdown_widget_builder/src/utils/platform_web.dart'
-    as platform_utils;
+    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/utils/media_file.dart';
+
+/// A video player for a file in the media folder.
 
 class VideoWidget extends StatefulWidget {
   final String filename;
@@ -54,15 +51,20 @@ class VideoWidget extends StatefulWidget {
 }
 
 class _VideoWidgetState extends State<VideoWidget> {
+  // The controller must exist before the player opens the file; otherwise
+  // the player has no video output and plays only the sound.
+
   late final Player _player;
   late final VideoController _controller;
-  bool _isVideoInitialized = false;
-  bool _failedToLoad = false;
+  bool _ready = false;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeVideo();
+    _player = Player();
+    _controller = VideoController(_player);
+    _openVideo();
   }
 
   @override
@@ -71,72 +73,27 @@ class _VideoWidgetState extends State<VideoWidget> {
     super.dispose();
   }
 
-  Future<void> _initializeVideo() async {
-    final rawLocalPath = '$mediaPath/${widget.filename}';
-
-    final isAssetLike = rawLocalPath.startsWith('assets/') ||
-        rawLocalPath.startsWith('assets\\');
-
-    String mediaUri;
+  Future<void> _openVideo() async {
     try {
-      if (kIsWeb) {
-        // On web, load directly from assets as a URL.
-        // media_kit on web uses HTML5 video which can load asset URLs.
+      // On the web, media_kit plays bundled assets by URL.
 
-        mediaUri = 'assets/$rawLocalPath';
-      } else {
-        // On non-web platforms, check if file exists locally.
-
-        final isFileExists = await platform_utils.fileExists(rawLocalPath);
-
-        if (isFileExists && !isAssetLike) {
-          mediaUri = rawLocalPath.startsWith('file://')
-              ? Uri.parse(rawLocalPath).toFilePath()
-              : rawLocalPath;
-        } else {
-          final ByteData data = await rootBundle.load(rawLocalPath);
-          final Uint8List bytes = data.buffer.asUint8List();
-
-          final tempPath = await platform_utils.writeBytesToTempFile(
-            widget.filename,
-            bytes,
-          );
-
-          mediaUri = Uri.file(tempPath).toString();
-        }
-      }
+      final source = kIsWeb
+          ? 'assets/${mediaFilePath(widget.filename)}'
+          : Uri.file(await localMediaFile(widget.filename)).toString();
+      await _player.open(Media(source), play: false);
+      if (mounted) setState(() => _ready = true);
     } catch (e) {
-      _failedToLoad = true;
-      setState(() {});
-      return;
-    }
-
-    _player = Player();
-    _controller = VideoController(_player);
-
-    try {
-      await _player.open(Media(mediaUri), play: false);
-      setState(() {
-        _isVideoInitialized = true;
-      });
-    } catch (_) {
-      _failedToLoad = true;
-      setState(() {});
+      debugPrint('Cannot open video ${widget.filename}: $e');
+      if (mounted) setState(() => _failed = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_failedToLoad) {
-      return const Center(child: Text('Video not found'));
-    }
-    if (!_isVideoInitialized) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return _buildVideoPlayer();
-  }
+    if (_failed) return const Center(child: Text('Video not found'));
 
-  Widget _buildVideoPlayer() {
+    if (!_ready) return const Center(child: CircularProgressIndicator());
+
     return Center(
       child: FractionallySizedBox(
         widthFactor: contentWidthFactor,
