@@ -22,7 +22,7 @@ How would you rate your mood today?
 - [Writing Commands](#writing-commands)
 - [Command Index](#command-index)
 - [Inputs](#inputs)
-- [Follow-up Questions](#follow-up-questions)
+- [Linking Widgets](#linking-widgets)
 - [Buttons](#buttons)
 - [Layout](#layout)
 - [Media](#media)
@@ -122,10 +122,10 @@ content
 ```
 
 A command is a block only when it wraps several lines of content
-([`Description`](#description), [`Hidden`](#hidden), [`Row`](#row),
-[`Cell`](#cell)) or a list ([`Dropdown`](#dropdown), [`Menu`](#menu),
-[`Button`](#button)). Everything else, including headings and aligned text,
-is a one-line command.
+([`Description`](#description), [`Show`](#show), [`Hidden`](#hidden),
+[`Row`](#row), [`Cell`](#cell)) or a list ([`Dropdown`](#dropdown),
+[`Menu`](#menu), [`Button`](#button)). Everything else, including headings
+and aligned text, is a one-line command.
 
 Command names are case-sensitive: `InputSL` works, `inputSL` does not.
 
@@ -214,6 +214,8 @@ the reason, where it was written:
 | `%% Hidden-Begin(a)` alone   | No matching "%% Hidden-End".             |
 | `%% H2-Begin Hi %% H2-End`   | "%% H2" is a one-line command.           |
 | `%% Image(clinic.jpg)`       | Put "file" in quotes: "clinic.jpg".      |
+| `%% Show-Begin(pet = yes)`   | To compare, write "==": pet == yes.      |
+| `%% Show-Begin(pets == yes)` | No input is named "pets".                |
 
 ## Command Index
 
@@ -226,7 +228,9 @@ the reason, where it was written:
 | [`Slider`](#slider)           | Slider                                |
 | [`Radio`](#radio)             | Radio button (one choice)             |
 | [`Checkbox`](#checkbox)       | Checkbox (several choices)            |
-| [`Hidden`](#hidden)           | Section shown only after some answers |
+| [`Show`](#show)               | Section shown while a condition holds |
+| [`Hidden`](#hidden)           | Section opened by linked options      |
+| [`Set`](#set)                 | Fill in an input from other answers   |
 | [`Button`](#button)           | Save, send or hand over the answers   |
 | [`Description`](#description) | Markdown in a grey box                |
 | [`H1` to `H6`](#headings)     | Headings                              |
@@ -303,16 +307,17 @@ Output: `"last_visit": "2026-11-30"` (YYYY-MM-DD).
 A dropdown list. Its options go between `-Begin` and `-End`, one per line.
 
 ```text
-%% Dropdown-Begin(name, [label])
+%% Dropdown-Begin(name, [label], [parent])
 - option
 - option
 %% Dropdown-End
 ```
 
-| Parameter | Default | Meaning                              |
-|-----------|---------|--------------------------------------|
-| `name`    | —       | Name of the input                    |
-| `label`   | None    | Text shown inside the field's border |
+| Parameter | Default | Meaning                                           |
+|-----------|---------|---------------------------------------------------|
+| `name`    | —       | Name of the input                                 |
+| `label`   | None    | Text shown inside the field's border              |
+| `parent`  | None    | Input whose answer decides the options; see below |
 
 ```markdown
 How do you usually travel to work?
@@ -325,6 +330,44 @@ How do you usually travel to work?
 ```
 
 Output: `"travel": "Public transport"`, the text of the chosen option.
+
+#### Cascading Dropdowns
+
+With `parent`, the options follow the answer to another input. Group the
+options under lines that name a value of the parent; a group is offered
+while the parent has that value (for a checkbox parent, while that option is
+ticked). Options above the first group are always offered.
+
+```markdown
+%% Dropdown-Begin(country, label=Country)
+- Australia
+- New Zealand
+%% Dropdown-End
+
+%% Dropdown-Begin(region, label=Region, parent=country)
+Australia:
+- New South Wales
+- Victoria
+New Zealand:
+- Auckland
+%% Dropdown-End
+
+%% Dropdown-Begin(city, label=City, parent=region)
+- Other
+New South Wales:
+- Sydney
+Victoria:
+- Melbourne
+%% Dropdown-End
+```
+
+- A line starting with `- ` is an option; any other line names a group. The
+  `:` after a group name is optional.
+- A dropdown with no options to offer, such as `region` before a country is
+  chosen, is disabled.
+- When the parent changes, an answer that is no longer offered is cleared,
+  and that change passes on in turn: changing `country` above clears both
+  `region` and `city`.
 
 ### Slider
 
@@ -399,11 +442,112 @@ Which of these do you do each week?
 
 Output: `"exercise": ["run", "gym"]`. Left out if nothing is ticked.
 
-## Follow-up Questions
+## Linking Widgets
+
+Widgets may depend on one another's answers. Each link is written once, as
+a statement of how the widgets relate, and the survey keeps it true as the
+answers change: nothing needs to be switched on or off by hand.
+
+| Command                            | Effect                                |
+|------------------------------------|---------------------------------------|
+| [`Show`](#show)                    | Content shown while a condition holds |
+| [`Hidden`](#hidden)                | Content shown while an option is on   |
+| [`Dropdown`](#cascading-dropdowns) | Options that follow another answer    |
+| [`Set`](#set)                      | An input filled in from other answers |
+
+### Conditions
+
+`Show` and `Set` take a condition, such as `smoker == yes`. A condition
+tests the answers to one or more inputs, named by their names:
+
+| Condition                  | Holds when                                     |
+|----------------------------|------------------------------------------------|
+| `smoker == yes`            | The answer is `yes`                            |
+| `smoker != yes`            | The answer is not `yes`, or there is no answer |
+| `age >= 18`                | The answer is 18 or more; also `>`, `<`, `<=`  |
+| `travel in (bus, train)`   | The answer is one of those listed              |
+| `comments`                 | The input has an answer                        |
+| `not smoker == yes`        | The test after `not` fails                     |
+| `pet == yes and age >= 18` | Both tests hold                                |
+| `pet == dog or pet == cat` | Either test holds                              |
+
+`and` binds more tightly than `or`; use brackets to group tests, as in
+`(pet == dog or pet == cat) and age >= 18`.
+
+A test compares the stored value of an input: the `value` of a radio button
+or checkbox (not its label), or the text of a dropdown option. Write a value
+that contains spaces in quotes: `travel == "Public transport"`. Numbers such
+as `-2.5` and dates such as `2026-12-31` need none.
+
+| Input                | Compared as                                  |
+|----------------------|----------------------------------------------|
+| `InputSL`, `InputML` | Text, or numbers when both sides are numbers |
+| `Radio`, `Dropdown`  | The chosen value                             |
+| `Checkbox`           | Whether options are ticked; see below        |
+| `Slider`             | A number                                     |
+| `Calendar`           | A date written as YYYY-MM-DD                 |
+
+- For a checkbox group, `==` holds while that option is ticked, `!=` while
+  it is not, and `in` while any option listed is ticked.
+- A condition may name inputs anywhere in the survey: above or below it, on
+  any page.
+- An input in a closed section counts as unanswered. An unanswered input
+  equals nothing, so only `!=` holds for it.
+- Compare with `==`, not `=`: `smoker = yes` is read as a parameter named
+  `smoker`, and an error box says so.
+- A comma in a value must be escaped (`\,`), or the whole condition put in
+  the other kind of quotes: `'travel == "Car, van"'`.
+
+### Show
+
+Content that is shown only while a condition holds.
+
+```text
+%% Show-Begin(when)
+content
+%% Show-End
+```
+
+| Parameter | Default | Meaning                                     |
+|-----------|---------|---------------------------------------------|
+| `when`    | —       | The [condition](#conditions) for showing it |
+
+```markdown
+Do you have a pet?
+
+%% Radio(pet, yes, Yes)
+%% Radio(pet, no, No)
+
+%% Show-Begin(pet == yes)
+What kind? Tick all that apply.
+
+%% Checkbox(pet_kind, dog, Dog)
+%% Checkbox(pet_kind, cat, Cat)
+%% Checkbox(pet_kind, other, Something else)
+
+%% Show-Begin(pet_kind == other)
+%% InputSL(pet_other, label=What kind of pet?)
+%% Show-End
+%% Show-End
+
+%% InputSL(age, label=Age)
+
+%% Show-Begin(age >= 18 and pet == yes)
+%% Radio(insured, yes, My pet is insured)
+%% Radio(insured, no, My pet is not insured)
+%% Show-End
+```
+
+- A section may hold any content, including rows and other sections.
+- Inputs in a closed section are neither checked nor included in the
+  output, and count as unanswered in other conditions. Their answers are
+  kept, and count again if the section opens.
+- A section in a row is one item, and takes no room while closed.
 
 ### Hidden
 
-A section that is shown only while a linked option is selected.
+A section opened by the options that name it. It is a shorter way to write
+a follow-up question for one option.
 
 ```text
 %% Hidden-Begin(id)
@@ -426,10 +570,67 @@ How many cigarettes a day?
 %% Hidden-End
 ```
 
-- A radio option opens the section while it is selected.
-- Checkbox options open it while any of them is ticked.
-- Sections may be nested.
-- Inputs in a closed section are neither checked nor included in the output.
+- The section is open while any option that names it is chosen or ticked.
+  The example is the same as `%% Show-Begin(smoker == yes)`.
+- Sections may be nested, and behave as [`Show`](#show) sections do.
+
+### Set
+
+A rule that fills in an input from other answers. It shows nothing.
+
+```text
+%% Set(name, value, [when])
+```
+
+| Parameter | Default | Meaning                                              |
+|-----------|---------|------------------------------------------------------|
+| `name`    | —       | Name of the input to fill in                         |
+| `value`   | —       | Value to give it; `{other}` is the answer to `other` |
+| `when`    | Always  | When it applies; see [conditions](#conditions)       |
+
+The rule runs whenever an input named in `when` or in `value` changes and
+`when` then holds. It does not run when the survey opens, and it does not
+lock the input: people may change what it filled in, until it runs again.
+
+```markdown
+%% Dropdown-Begin(plan, label=Plan)
+- Basic
+- Premium
+%% Dropdown-End
+
+%% InputSL(price, label=Price per month)
+%% Slider(sessions, 0, 12)
+
+%% Set(price, $10, plan == Basic)
+%% Set(price, $35, plan == Premium)
+%% Set(sessions, 12, plan == Premium)
+
+%% InputSL(given_name, label=Given name)
+%% InputSL(family_name, label=Family name)
+%% InputSL(full_name, label=Full name)
+
+%% Set(full_name, {given_name} {family_name})
+```
+
+| Input                | Value                                              |
+|----------------------|----------------------------------------------------|
+| `InputSL`, `InputML` | Any text                                           |
+| `Radio`, `Dropdown`  | One of the values it offers                        |
+| `Checkbox`           | Values to tick, separated by commas: `"gym, pool"` |
+| `Slider`             | A number; kept between `min` and `max`             |
+| `Calendar`           | A date written as YYYY-MM-DD                       |
+
+- `""` clears the input; a slider cannot be cleared.
+- In `{other}`, a number is written without a trailing `.0`, a date as
+  YYYY-MM-DD and ticked options separated by `, `; an unanswered input gives
+  nothing.
+- A value the input cannot take is shown in an error box when it is written
+  out, and skipped when it comes from `{other}`.
+- A change made by a rule may set off other rules. Each rule runs at most
+  once for each change, so rules that set each other cannot loop. A rule
+  cannot depend on the input it sets.
+- A rule inside a closed section does not run. Otherwise it may be written
+  anywhere.
 
 ## Buttons
 
@@ -475,7 +676,7 @@ line:
 
 Required inputs show *(Required)*. If one is unanswered when the button is
 pressed, it shows *This field is required.* and nothing happens. A required
-input in a closed hidden section is not checked, so `per_day` above is
+input in a closed section is not checked, so `per_day` above is
 required only from smokers. A listed name that matches no input is reported
 under the button.
 
@@ -570,8 +771,9 @@ To set an item's width, or to put several widgets in one item, use a
 - A row is as wide as the rest of the content. Widgets in a row fill their
   item instead of taking their usual width.
 - Inputs in a row work as they do anywhere else: they may be required, may
-  open hidden sections, and are in the output in document order.
-- A hidden section in a row is one item, and takes no room while closed.
+  open sections, and are in the output in document order.
+- A `Show` or `Hidden` section in a row is one item, and takes no room
+  while closed.
 - A row cannot contain a `PageBreak`.
 
 ### Cell
@@ -780,7 +982,7 @@ A countdown timer with *Start*, *Pause* and *Reset* buttons.
 ## Output
 
 Buttons produce one JSON object: the answers of all inputs that are answered
-and not in a closed hidden section, keyed by name, in document order.
+and not in a closed section, keyed by name, in document order.
 
 ```json
 {
@@ -915,6 +1117,7 @@ The rules for names and ids are in [Names and Ids](#names-and-ids).
 | `submit` button without a target   | Posted to `survey.json`, which failed               | Uses `submitUrl`, or explains that none is set  |
 | `callback` button without handler  | The app crashed                                     | Explains that `onSubmit` is not set             |
 | Hidden section inside another      | Not supported                                       | Supported                                       |
+| Section linked from two questions  | Follows the question answered last                  | Open while any linked option is chosen          |
 | Required list naming no input      | Ignored                                             | Warning under the button                        |
 | `onSubmit` parameter type          | `Function?`                                         | `void Function(Map<String, dynamic>)?`          |
 | SDK                                | Dart 3.4.3 or later                                 | Dart 3.13 and Flutter 3.47, with `material_ui`  |
@@ -948,6 +1151,7 @@ The code under `lib/src` is organised by role:
 |-------------|-------------------------------------------------------|
 | `parser/`   | Finds commands, binds their arguments, builds pages   |
 | `commands/` | One `CommandDefinition` per command, and the registry |
+| `logic/`    | Conditions, sections and rules that link inputs       |
 | `model/`    | Survey state, configuration and value types           |
 | `widgets/`  | Flutter widgets                                       |
 | `utils/`    | File access, media lookup and saving answers          |
@@ -955,7 +1159,16 @@ The code under `lib/src` is organised by role:
 To add a command, write a `CommandDefinition` with its parameters and a
 `render` function, and add it to `commands/registry.dart`. The parser,
 argument checks and error boxes need no change. A new kind of input also
-needs an `InputType`. The tests in `test/` show how to check a command.
+needs an `InputType`, given as the definition's `input`, so that conditions
+and rules can refer to it before it is rendered. The tests in `test/` show
+how to check a command.
+
+The survey state (`model/survey_state.dart`) holds the answers and works out
+everything that depends on them when asked: whether a section is open,
+which options a dropdown offers and what a rule fills in. A command declares
+how widgets relate (by linking a section, adding a rule or giving options a
+condition) and never changes another widget itself, so the links hold
+however the answers change.
 
 A new widget should size itself with `contentFactorOf` or `contentWidthOf`
 from `widgets/content_width.dart`, so that it takes the usual content width
@@ -964,4 +1177,6 @@ on a page and fills its item in a [row](#row).
 Use `CommandDefinition.block` only when the command wraps several lines of
 content or a list; anything that fits in its arguments is a one-line
 command. The registry then explains a command written in the wrong form,
-such as `%% H2-Begin` or a `%% Dropdown` without `-Begin`.
+such as `%% H2-Begin` or a `%% Dropdown` without `-Begin`. Set `parsesBody`
+on a block whose body holds commands to run, such as a section or a row;
+`%%` lines in any other block's body are never run.

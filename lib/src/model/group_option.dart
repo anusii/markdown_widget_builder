@@ -39,9 +39,5 @@ class GroupOption {
 
   final String label;
 
-  /// The id of the hidden section this option reveals, if any.
-
-  final String? hiddenId;
-
-  const GroupOption({required this.value, required this.label, this.hiddenId});
+  const GroupOption({required this.value, required this.label});
 }

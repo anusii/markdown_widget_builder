@@ -54,13 +54,13 @@ class CommandParser {
   final SurveyConfig config;
   final VoidCallback rebuild;
 
-  /// Ids of the hidden sections enclosing [content], outermost first. Empty
-  /// for the top-level document.
+  /// Ids of the sections enclosing [content], outermost first. Empty for
+  /// the top-level document.
 
-  final List<String> hiddenPath;
+  final List<String> sectionPath;
 
   /// Whether [content] is the whole document rather than the body of a
-  /// block such as a hidden section or a row.
+  /// block such as a section or a row.
 
   final bool isTopLevel;
 
@@ -74,7 +74,7 @@ class CommandParser {
     required this.state,
     required this.config,
     required this.rebuild,
-    this.hiddenPath = const [],
+    this.sectionPath = const [],
     this.isTopLevel = true,
     this.inRow = false,
   });
@@ -94,7 +94,7 @@ class CommandParser {
       state: state,
       config: config,
       rebuild: rebuild,
-      hiddenPath: hiddenPath,
+      sectionPath: sectionPath,
       page: page,
       parseNested: _parseNested,
       isTopLevel: isTopLevel,
@@ -167,28 +167,41 @@ class CommandParser {
     return next;
   }
 
-  /// Runs every command's `prepare` step before anything is rendered.
+  /// Goes over the whole document before anything is rendered: declares
+  /// every input, so that commands may refer to inputs further down, and
+  /// runs every command's `prepare` step. `%%` lines in the body of a block
+  /// that does not run its body, such as a description, are skipped.
   /// Problems are ignored here; they are reported when rendering.
 
   void _prepare(List<CommandToken> tokens) {
     for (int i = 0; i < tokens.length; i++) {
+      final token = tokens[i];
+      if (token.error != null) continue;
       try {
-        final token = tokens[i];
-        if (token.error != null) continue;
         final found = findCommand(token.name);
-        final prepare = found.definition.prepare;
-        if (prepare == null || found.part == CommandPart.end) continue;
+        if (found.part == CommandPart.end) continue;
+        final definition = found.definition;
 
+        int? end;
         var body = '';
         if (found.part == CommandPart.begin) {
-          final end = _matchingEnd(tokens, i, found.definition.name);
+          end = _matchingEnd(tokens, i, definition.name);
           if (end == null) continue;
           body = content.substring(token.end, tokens[end].start);
         }
-        prepare(
-          state,
-          Invocation(bindArguments(found.definition, token.args), body: body),
+        final call = Invocation(
+          bindArguments(definition, token.args),
+          body: body,
         );
+
+        final input = definition.input;
+        final name = call['name']?.trim();
+        if (input != null && name != null && isIdentifier(name)) {
+          state.declare(name, input);
+        }
+        definition.prepare?.call(state, call);
+
+        if (end != null && !definition.parsesBody) i = end;
       } on CommandError {
         continue;
       }
@@ -226,11 +239,11 @@ class CommandParser {
   }
 
   /// Parses the body of a block with a nested parser. Inputs inside a
-  /// hidden section [hiddenId] learn which hidden sections enclose them.
+  /// section [sectionId] learn which sections enclose them.
 
   List<List<Widget>> _parseNested(
     String body, {
-    String? hiddenId,
+    String? sectionId,
     bool inRow = false,
   }) {
     return CommandParser(
@@ -239,7 +252,9 @@ class CommandParser {
       state: state,
       config: config,
       rebuild: rebuild,
-      hiddenPath: hiddenId == null ? hiddenPath : [...hiddenPath, hiddenId],
+      sectionPath: sectionId == null
+          ? sectionPath
+          : [...sectionPath, sectionId],
       isTopLevel: false,
       inRow: inRow,
     ).parse();

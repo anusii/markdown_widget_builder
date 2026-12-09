@@ -73,7 +73,7 @@ Map<String, String> bindArguments(
       seenNamed = true;
       param = params.firstWhere(
         (p) => p.name == key,
-        orElse: () => throw CommandError(_unknownParam(definition, key)),
+        orElse: () => throw CommandError(_unknownParam(definition, arg)),
       );
     }
 
@@ -109,10 +109,20 @@ String _unquoted(CommandDefinition definition, ParamSpec param, Argument arg) {
       'Usage: ${definition.usage}';
 }
 
-String _unknownParam(CommandDefinition definition, String key) {
+String _unknownParam(CommandDefinition definition, Argument arg) {
+  final key = arg.key!;
   final lower = key.toLowerCase();
   final match = definition.params.where((p) => p.name.toLowerCase() == lower);
-  final hint = match.isEmpty ? '' : 'Did you mean "${match.first.name}"? ';
+  final String hint;
+  if (match.isNotEmpty) {
+    hint = 'Did you mean "${match.first.name}"? ';
+  } else if (definition.params.any((p) => p.name == 'when')) {
+    // Most likely a condition written with `=`, such as `smoker = yes`.
+
+    hint = 'To compare in a condition, write "==": $key == ${arg.value}. ';
+  } else {
+    hint = '';
+  }
   return 'Unknown parameter "$key". $hint'
       'Usage: ${definition.usage}';
 }

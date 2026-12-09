@@ -40,7 +40,14 @@ class RowItem {
   final CellWidth width;
   final Widget? child;
 
-  const RowItem(this.width, [this.child]);
+  /// Whether the item takes part in the row, asked each time the row is
+  /// laid out. A closed section takes no room. Null means always.
+
+  final bool Function()? isShown;
+
+  const RowItem(this.width, [this.child, this.isShown]);
+
+  bool get shown => isShown?.call() ?? true;
 }
 
 /// The widgets of a `%% Cell` block at the width it gives them. Its row
@@ -71,8 +78,8 @@ class RowSpacer extends StatelessWidget {
 /// [items] side by side, [gap] pixels apart.
 ///
 /// The row is as wide as other content on the page (or fills its cell when
-/// rows are nested), and shares that width among its items as described by
-/// [resolveWidths].
+/// rows are nested), and shares that width among the items shown as
+/// described by [resolveWidths].
 
 class RowLayout extends StatelessWidget {
   final List<RowItem> items;
@@ -88,6 +95,12 @@ class RowLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shown = [
+      for (final item in items)
+        if (item.shown) item,
+    ];
+    if (shown.isEmpty) return const SizedBox.shrink();
+
     return Center(
       child: FractionallySizedBox(
         widthFactor: contentFactorOf(context),
@@ -97,16 +110,16 @@ class RowLayout extends StatelessWidget {
                 ? constraints.maxWidth
                 : contentWidthOf(context);
             final widths = resolveWidths([
-              for (final item in items) item.width,
-            ], total - gap * (items.length - 1));
+              for (final item in shown) item.width,
+            ], total - gap * (shown.length - 1));
             return Row(
               crossAxisAlignment: align,
               children: [
-                for (int i = 0; i < items.length; i++) ...[
+                for (int i = 0; i < shown.length; i++) ...[
                   if (i > 0) SizedBox(width: gap),
                   SizedBox(
                     width: widths[i],
-                    child: _cell(items[i].child, widths[i]),
+                    child: _cell(shown[i].child, widths[i]),
                   ),
                 ],
               ],

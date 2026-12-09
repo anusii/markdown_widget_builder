@@ -58,12 +58,17 @@ class InputField extends StatefulWidget {
 class _InputFieldState extends State<InputField> {
   late TextEditingController _controller;
 
+  // True while the text is replaced by a value from the survey, e.g. one a
+  // rule filled in. That is not the user typing, so it is not reported.
+
+  bool _syncing = false;
+
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialValue ?? '');
     _controller.addListener(() {
-      widget.onChanged(_controller.text);
+      if (!_syncing) widget.onChanged(_controller.text);
     });
   }
 
@@ -72,7 +77,9 @@ class _InputFieldState extends State<InputField> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialValue != oldWidget.initialValue &&
         widget.initialValue != _controller.text) {
+      _syncing = true;
       _controller.text = widget.initialValue ?? '';
+      _syncing = false;
     }
   }
 

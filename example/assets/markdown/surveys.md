@@ -5,6 +5,7 @@
 - Media
 - Layout
 - New Syntax
+- Logic
 - Retired Syntax
 %% Menu-End
 
@@ -467,6 +468,135 @@ How do you take it?
 %% Button(Show answers, callback)
 
 %% EmptyLine
+
+## Logic
+
+%% Description-Begin
+This survey shows how widgets depend on one another: sections that appear
+under a condition, dropdowns whose options follow another answer, and
+answers filled in from other answers.
+%% Description-End
+
+%% EmptyLine
+
+1. **Conditional sections.** A section between `Show-Begin` and `Show-End`
+   appears while its condition holds. Do you have a pet?
+
+%% Radio(pet, yes, Yes)
+
+%% Radio(pet, no, No)
+
+%% Show-Begin(pet == yes)
+What kind of pet? Tick all that apply.
+
+%% Checkbox(pet_kind, dog, Dog)
+
+%% Checkbox(pet_kind, cat, Cat)
+
+%% Checkbox(pet_kind, other, Something else)
+
+%% Show-Begin(pet_kind == other)
+%% InputSL(pet_other, label=What kind of pet?)
+%% Show-End
+
+%% Show-Begin(pet_kind in (dog, cat) and not pet_kind == other)
+Dogs and cats only: how many walks or play sessions a day?
+
+%% Slider(pet_play, 0, 6, 1)
+%% Show-End
+%% Show-End
+
+%% EmptyLine
+
+2. **Conditions on numbers.** Type your age; the next question appears for
+   18 or over.
+
+%% InputSL(age, label=Age in years)
+
+%% Show-Begin(age >= 18)
+%% Radio(licence, yes, I hold a driving licence)
+
+%% Radio(licence, no, I do not hold a driving licence)
+%% Show-End
+
+%% EmptyLine
+
+3. **Cascading dropdowns.** The regions offered follow the country, and the
+   cities follow the region. Changing the country clears a region or city
+   that no longer fits.
+
+%% Row-Begin
+%% Dropdown-Begin(country, label=Country)
+- Australia
+- New Zealand
+%% Dropdown-End
+%% Dropdown-Begin(region, label=State or region, parent=country)
+Australia:
+- New South Wales
+- Victoria
+- Australian Capital Territory
+New Zealand:
+- Auckland
+- Canterbury
+%% Dropdown-End
+%% Dropdown-Begin(city, label=City, parent=region)
+New South Wales:
+- Sydney
+- Newcastle
+Victoria:
+- Melbourne
+- Geelong
+Australian Capital Territory:
+- Canberra
+Auckland:
+- Auckland
+Canterbury:
+- Christchurch
+%% Dropdown-End
+%% Row-End
+
+%% EmptyLine
+
+4. **Filling in answers.** Choosing a plan fills in its price and sessions,
+   which you may still change. Your full name is put together from the two
+   names above it.
+
+%% Dropdown-Begin(plan, label=Plan)
+- Basic
+- Standard
+- Premium
+%% Dropdown-End
+
+%% Row-Begin
+%% InputSL(price, label=Price per month)
+%% Slider(sessions, 0, 12)
+%% Row-End
+
+%% Set(price, $10, plan == Basic)
+%% Set(price, $20, plan == Standard)
+%% Set(price, $35, plan == Premium)
+%% Set(sessions, 4, plan == Basic)
+%% Set(sessions, 8, plan == Standard)
+%% Set(sessions, 12, plan == Premium)
+
+%% Row-Begin
+%% InputSL(given_name, label=Given name)
+%% InputSL(family_name, label=Family name)
+%% Row-End
+
+%% InputSL(full_name, label=Full name)
+
+%% Set(full_name, {given_name} {family_name})
+
+%% EmptyLine
+
+%% Button-Begin(Show answers, callback)
+- pet
+- pet_other
+- country
+- region
+- city
+%% Button-End
 
 ## Retired Syntax
 

@@ -1,4 +1,4 @@
-/// Block commands: menus, descriptions and hidden sections.
+/// Block commands: menus, descriptions, rows and cells.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -32,13 +32,16 @@ import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
+import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/widgets/conditional_section.dart';
 import 'package:markdown_widget_builder/src/widgets/description_box.dart';
 import 'package:markdown_widget_builder/src/widgets/menu_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
 
 /// Blocks written as `%% Name-Begin` ... `%% Name-End`. Each wraps several
-/// lines of content or a list. `Dropdown` and the block form of `Button` are
-/// defined with the other inputs and buttons.
+/// lines of content or a list. `Dropdown`, the block form of `Button` and
+/// the conditional sections `Hidden` and `Show` are defined with the other
+/// inputs, buttons and logic commands.
 
 final List<CommandDefinition> blockCommands = [
   const CommandDefinition.block('Menu', render: _renderMenu),
@@ -47,21 +50,18 @@ final List<CommandDefinition> blockCommands = [
     render: (ctx, call) => ctx.page.add(DescriptionBox(content: call.body)),
   ),
   const CommandDefinition.block(
-    'Hidden',
-    params: [ParamSpec('id', required: true)],
-    render: _renderHidden,
-  ),
-  const CommandDefinition.block(
     'Row',
     params: [
       ParamSpec('gap', fallback: '16'),
       ParamSpec('align', fallback: 'top'),
     ],
+    parsesBody: true,
     render: _renderRow,
   ),
   const CommandDefinition.block(
     'Cell',
     params: [ParamSpec('width', fallback: 'auto')],
+    parsesBody: true,
     render: _renderCell,
   ),
 ];
@@ -79,23 +79,6 @@ void _renderMenu(CommandContext ctx, Invocation call) {
     ),
   );
   if (ctx.isTopLevel) ctx.stop();
-}
-
-/// A section shown only while an option linked to its id is selected.
-
-void _renderHidden(CommandContext ctx, Invocation call) {
-  final id = call.identifier('id');
-  ctx.page.add(
-    Visibility(
-      visible: ctx.state.isOpen(id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final page in ctx.parseNested(call.body, hiddenId: id)) ...page,
-        ],
-      ),
-    ),
-  );
 }
 
 /// Widgets side by side. Each widget in the body is one item of the row;
@@ -120,9 +103,9 @@ void _renderRow(CommandContext ctx, Invocation call) {
         items.add(RowItem(width, child));
       case RowSpacer(:final width):
         items.add(RowItem(width));
-      // A closed hidden section takes no room in the row.
-      case Visibility(visible: false):
-        break;
+      // A section takes room in the row only while it is open.
+      case ConditionalSection(:final isOpen):
+        items.add(RowItem(const AutoWidth(), widget, isOpen));
       default:
         items.add(RowItem(const AutoWidth(), widget));
     }
@@ -135,13 +118,11 @@ void _renderRow(CommandContext ctx, Invocation call) {
   if (percent > 100) {
     throw CommandError(
       'The percentage widths in this row add up to '
-      '${_formatNumber(percent)}%, more than 100%.',
+      '${formatNumber(percent)}%, more than 100%.',
     );
   }
 
-  if (items.isNotEmpty) {
-    ctx.page.add(RowLayout(items: items, gap: gap, align: align));
-  }
+  ctx.page.add(RowLayout(items: items, gap: gap, align: align));
 }
 
 /// Several widgets stacked in one item of a row, at the width given.
@@ -192,9 +173,3 @@ CrossAxisAlignment _verticalAlignment(Invocation call) {
     ),
   };
 }
-
-/// [value] without a trailing `.0`, e.g. `120` rather than `120.0`.
-
-String _formatNumber(double value) => value == value.roundToDouble()
-    ? value.toInt().toString()
-    : value.toString();

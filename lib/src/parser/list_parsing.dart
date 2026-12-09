@@ -39,5 +39,28 @@ List<String> parseList(String text) {
   ];
 }
 
+/// Parses a list whose items may be grouped under headings, as the options
+/// of a dropdown under the values of its parent: a line starting with `- `
+/// is an item, and any other line starts a group named by it, without a
+/// trailing `:`. Items before the first heading belong to no group. Blank
+/// lines are ignored.
+
+List<({String? group, String item})> parseGroupedList(String text) {
+  final items = <({String? group, String item})>[];
+  String? group;
+  for (final raw in text.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    if (line.startsWith('- ')) {
+      items.add((group: group, item: _stripBullet(line)));
+    } else {
+      group = line.endsWith(':')
+          ? line.substring(0, line.length - 1).trim()
+          : line;
+    }
+  }
+  return items;
+}
+
 String _stripBullet(String line) =>
     line.startsWith('- ') ? line.substring(2).trim() : line;
