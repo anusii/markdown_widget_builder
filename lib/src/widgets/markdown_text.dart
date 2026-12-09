@@ -32,8 +32,7 @@ library;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 import 'package:markdown_widget_builder/src/widgets/link_launcher.dart';
 
 /// Ordinary markdown text between commands.
@@ -47,7 +46,7 @@ class MarkdownText extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: MarkdownBody(
           data: data,
           onTapLink: (text, href, title) => openLink(context, href),

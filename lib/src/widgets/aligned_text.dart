@@ -30,9 +30,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor, screenWidth;
 import 'package:markdown_widget_builder/src/utils/justify_text.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// Plain text aligned left, right, centre or justified, optionally styled as
 /// a heading of level 1 to 6.
@@ -67,7 +66,7 @@ class AlignedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = screenWidth(context) * contentWidthFactor;
+    final width = contentWidthOf(context);
     final level = headingLevel;
     final style = DefaultTextStyle.of(context).style.merge(
       level == null

@@ -228,6 +228,7 @@ void main() {
       contains('%% H3(text, center)'),
       contains('"%% H3" is a one-line command'),
       contains('"%% Dropdown" is a block'),
+      contains('Put "file" in quotes: "sample_image.jpg"'),
     ]);
   });
 

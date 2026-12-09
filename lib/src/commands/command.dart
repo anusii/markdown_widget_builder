@@ -30,6 +30,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
@@ -56,7 +57,25 @@ class ParamSpec {
 
   final String? fallback;
 
-  const ParamSpec(this.name, {this.required = false, this.fallback});
+  /// Whether the value must be written in quotes. File names are, so that
+  /// spaces, commas, brackets and `=` in them are always read as part of
+  /// the name.
+
+  final bool quoted;
+
+  const ParamSpec(
+    this.name, {
+    this.required = false,
+    this.fallback,
+    this.quoted = false,
+  });
+
+  /// How the parameter is written in [CommandDefinition.usage].
+
+  String get usage {
+    final text = quoted ? '"$name"' : name;
+    return required ? text : '[$text]';
+  }
 }
 
 // Names and ids: letters (of any script), digits, `_`, `-` and `.`.
@@ -117,11 +136,12 @@ class CommandDefinition {
     required this.render,
   }) : isBlock = true;
 
-  /// How the command is written, e.g. `%% Slider(name, [min], ...)`.
+  /// How the command is written, e.g. `%% Slider(name, [min], ...)` or
+  /// `%% Image("file", [width], [height])`.
 
   String get usage {
     final suffix = isBlock ? '-Begin' : '';
-    final list = params.map((p) => p.required ? p.name : '[${p.name}]');
+    final list = params.map((p) => p.usage);
     return '%% $name$suffix(${list.join(', ')})';
   }
 }
@@ -188,7 +208,43 @@ class Invocation {
     }
     return value;
   }
+
+  /// The width in [key], written as `50%`, `200px`, `200` or `auto`, or
+  /// null when it is omitted.
+
+  CellWidth? width(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    return CellWidth.tryParse(raw) ??
+        (throw CommandError(
+          'Invalid $key "$raw". Write it like 50%, 200px or auto; a '
+          'percentage may be at most 100%.',
+        ));
+  }
+
+  /// The length in logical pixels in [key], written as `16` or `16px`, or
+  /// null when it is omitted.
+
+  double? pixels(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    return tryParsePixels(raw) ??
+        (throw CommandError(
+          '"$key" must be a number of pixels, such as 16 or 16px, '
+          'not "$raw".',
+        ));
+  }
 }
+
+/// Parses content nested inside a command and returns its pages. The
+/// content belongs to the hidden section [hiddenId], if given, and sits
+/// directly in a row if [inRow] is true.
+
+typedef NestedParser = List<List<Widget>> Function(
+  String content, {
+  String? hiddenId,
+  bool inRow,
+});
 
 /// What a command can see and do while it is rendered.
 
@@ -209,9 +265,20 @@ class CommandContext {
 
   final PageAccumulator page;
 
-  /// Parses the content of a hidden section and returns its widgets.
+  /// Whether the command is in the document itself rather than nested in
+  /// a block such as a hidden section or a row.
 
-  final List<Widget> Function(String hiddenId, String content) parseHidden;
+  final bool isTopLevel;
+
+  /// Whether the command sits directly in a row (`%% Row-Begin` ...
+  /// `%% Row-End`), where each widget becomes one item of the row.
+
+  final bool inRow;
+
+  /// Parses content nested inside the command, such as the body of a
+  /// hidden section, a row or a cell.
+
+  final NestedParser parseNested;
 
   bool _stopped = false;
 
@@ -222,10 +289,10 @@ class CommandContext {
     required this.rebuild,
     required this.hiddenPath,
     required this.page,
-    required this.parseHidden,
+    required this.parseNested,
+    this.isTopLevel = true,
+    this.inRow = false,
   });
-
-  bool get isTopLevel => hiddenPath.isEmpty;
 
   /// Whether a command asked to ignore the rest of the content.
 

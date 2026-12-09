@@ -59,6 +59,15 @@ class CommandParser {
 
   final List<String> hiddenPath;
 
+  /// Whether [content] is the whole document rather than the body of a
+  /// block such as a hidden section or a row.
+
+  final bool isTopLevel;
+
+  /// Whether [content] sits directly in a row.
+
+  final bool inRow;
+
   const CommandParser({
     required this.context,
     required this.content,
@@ -66,15 +75,15 @@ class CommandParser {
     required this.config,
     required this.rebuild,
     this.hiddenPath = const [],
+    this.isTopLevel = true,
+    this.inRow = false,
   });
-
-  bool get _isTopLevel => hiddenPath.isEmpty;
 
   /// Parses [content] and returns its pages.
 
   List<List<Widget>> parse() {
     final tokens = tokenize(content);
-    if (_isTopLevel) {
+    if (isTopLevel) {
       state.beginParse();
       _prepare(tokens);
     }
@@ -87,7 +96,9 @@ class CommandParser {
       rebuild: rebuild,
       hiddenPath: hiddenPath,
       page: page,
-      parseHidden: _parseHidden,
+      parseNested: _parseNested,
+      isTopLevel: isTopLevel,
+      inRow: inRow,
     );
 
     int index = 0;
@@ -214,19 +225,24 @@ class CommandParser {
     }
   }
 
-  /// Parses the content of a hidden section with a nested parser, so that
-  /// every input inside knows which hidden sections enclose it.
+  /// Parses the body of a block with a nested parser. Inputs inside a
+  /// hidden section [hiddenId] learn which hidden sections enclose them.
 
-  List<Widget> _parseHidden(String hiddenId, String body) {
-    final pages = CommandParser(
+  List<List<Widget>> _parseNested(
+    String body, {
+    String? hiddenId,
+    bool inRow = false,
+  }) {
+    return CommandParser(
       context: context,
       content: body,
       state: state,
       config: config,
       rebuild: rebuild,
-      hiddenPath: [...hiddenPath, hiddenId],
+      hiddenPath: hiddenId == null ? hiddenPath : [...hiddenPath, hiddenId],
+      isTopLevel: false,
+      inRow: inRow,
     ).parse();
-    return [for (final page in pages) ...page];
   }
 
   void _addText(PageAccumulator page, int start, int end) {

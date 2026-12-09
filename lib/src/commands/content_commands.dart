@@ -31,13 +31,18 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/utils/parse_time_string.dart';
 import 'package:markdown_widget_builder/src/widgets/audio_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/image_widget.dart';
+import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
 import 'package:markdown_widget_builder/src/widgets/timer_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/video_widget.dart';
 
-const ParamSpec _file = ParamSpec('file', required: true);
+/// A file in the media folder, written in quotes, e.g. `"clinic.jpg"` or
+/// `"photos/clinic.jpg"`.
+
+const ParamSpec _file = ParamSpec('file', required: true, quoted: true);
 
 /// Media, timers, spacing and page breaks.
 
@@ -47,7 +52,7 @@ final List<CommandDefinition> contentCommands = [
     params: const [_file, ParamSpec('width'), ParamSpec('height')],
     render: (ctx, call) => ctx.page.add(
       ImageWidget(
-        filename: call.text('file'),
+        filename: _fileName(call),
         width: call.positiveNumber('width'),
         height: call.positiveNumber('height'),
       ),
@@ -56,14 +61,12 @@ final List<CommandDefinition> contentCommands = [
   CommandDefinition(
     'Video',
     params: const [_file],
-    render: (ctx, call) =>
-        ctx.page.add(VideoWidget(filename: call.text('file'))),
+    render: (ctx, call) => ctx.page.add(VideoWidget(filename: _fileName(call))),
   ),
   CommandDefinition(
     'Audio',
     params: const [_file],
-    render: (ctx, call) =>
-        ctx.page.add(AudioWidget(filename: call.text('file'))),
+    render: (ctx, call) => ctx.page.add(AudioWidget(filename: _fileName(call))),
   ),
   const CommandDefinition(
     'Timer',
@@ -72,12 +75,60 @@ final List<CommandDefinition> contentCommands = [
   ),
   CommandDefinition(
     'EmptyLine',
-    render: (ctx, call) => ctx.page.add(
-      SizedBox(height: DefaultTextStyle.of(ctx.context).style.fontSize ?? 16),
-    ),
+    render: (ctx, call) => ctx.page.add(SizedBox(height: _lineHeight(ctx))),
+  ),
+  const CommandDefinition(
+    'Spacer',
+    params: [ParamSpec('size')],
+    render: _renderSpacer,
   ),
   CommandDefinition('PageBreak', render: (ctx, call) => ctx.page.pageBreak()),
 ];
+
+/// The file name in `file`. It may not contain a line break, which is what
+/// `\n` in a Windows-style path such as `photos\new.jpg` becomes.
+
+String _fileName(Invocation call) {
+  final name = call.text('file');
+  if (name.contains('\n')) {
+    throw const CommandError(
+      '"file" may not contain a line break. Separate folders with "/", '
+      'not "\\".',
+    );
+  }
+  return name;
+}
+
+/// The height of one line of text, used by `EmptyLine`.
+
+double _lineHeight(CommandContext ctx) =>
+    DefaultTextStyle.of(ctx.context).style.fontSize ?? 16;
+
+/// Blank space. In a row it is horizontal, [size] wide (a percentage, pixels
+/// or `auto`, the default); elsewhere it is vertical, [size] pixels high
+/// (one line by default).
+
+void _renderSpacer(CommandContext ctx, Invocation call) {
+  if (ctx.inRow) {
+    ctx.page.add(RowSpacer(width: call.width('size') ?? const AutoWidth()));
+    return;
+  }
+
+  final raw = call['size'];
+  if (raw == null) {
+    ctx.page.add(SizedBox(height: _lineHeight(ctx)));
+    return;
+  }
+  final height = tryParsePixels(raw);
+  if (height == null) {
+    throw CommandError(
+      'Outside a row, a spacer is vertical space and "size" must be a '
+      'number of pixels, such as 24 or 24px, not "$raw". Percentages and '
+      'auto work only inside a row.',
+    );
+  }
+  ctx.page.add(SizedBox(height: height));
+}
 
 void _renderTimer(CommandContext ctx, Invocation call) {
   final seconds = parseTimeString(call['time']!);

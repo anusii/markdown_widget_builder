@@ -35,7 +35,8 @@ import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
 ///
 /// Positional values come first, in the documented order; named values
 /// (`key=value`) may follow in any order. An empty unquoted value counts as
-/// omitted. Omitted parameters take their fallback, if any.
+/// omitted. Omitted parameters take their fallback, if any. A parameter
+/// marked [ParamSpec.quoted] must be given in quotes.
 ///
 /// Throws a [CommandError] describing the first problem found.
 
@@ -79,6 +80,9 @@ Map<String, String> bindArguments(
     if (!given.add(param.name)) {
       throw CommandError('Parameter "${param.name}" is given twice.');
     }
+    if (param.quoted && !arg.quoted && arg.value.isNotEmpty) {
+      throw CommandError(_unquoted(definition, param, arg));
+    }
     if (arg.value.isNotEmpty || arg.quoted) values[param.name] = arg.value;
   }
 
@@ -94,6 +98,15 @@ Map<String, String> bindArguments(
   }
 
   return values;
+}
+
+/// Explains that [arg] must be quoted, showing it written with quotes.
+
+String _unquoted(CommandDefinition definition, ParamSpec param, Argument arg) {
+  final key = arg.key == null ? '' : '${arg.key}=';
+  final value = arg.value.replaceAll('"', r'\"');
+  return 'Put "${param.name}" in quotes: $key"$value". '
+      'Usage: ${definition.usage}';
 }
 
 String _unknownParam(CommandDefinition definition, String key) {
