@@ -95,7 +95,7 @@ const Map<String, String> escapeSequences = {
 };
 
 // `%%`, optional spaces or tabs, then a command name such as `Slider`,
-// `H1Left-Begin` or `Hidden-End`.
+// `Hidden-Begin` or `Hidden-End`.
 
 final RegExp _commandStart = RegExp(
   r'%%[ \t]*([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z]+)?)',

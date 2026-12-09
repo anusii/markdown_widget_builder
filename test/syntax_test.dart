@@ -141,7 +141,8 @@ void main() {
 %% Timer(soon)
 %% Button(Go, sav)
 %% Button(Go, 1)
-%% Dropdown(Empty)
+%% Dropdown-Begin(Empty)
+%% Dropdown-End
 %% InputSL(Same)
 %% Slider(Same)
 %% Hidden-Begin(H)
@@ -164,6 +165,33 @@ void main() {
       contains('no matching "%% Menu-Begin"'),
     ]);
     expect(find.text('%% Slider(Mood, scale=1)'), findsOneWidget);
+  });
+
+  testWidgets('commands written in the wrong form say how to write them', (
+    tester,
+  ) async {
+    final r = await _parse(tester, '''
+%% H2-Begin About you %% H2-End
+%% H3Center-Begin Part 1 %% H3-End
+%% AlignRight(Thank you)
+%% Dropdown(D)
+%% Hidden(H)
+%% Slider-Begin(S)
+%% Align(Text, middle)
+%% Align(Text)
+''');
+    expect(r.errors, [
+      contains('"%% H2" is a one-line command'),
+      contains('"%% H2" is a one-line command'),
+      contains('Write the alignment as a parameter: %% H3(text, center)'),
+      contains('"%% H3" is a one-line command'),
+      contains('Write the alignment as a parameter: %% Align(text, right)'),
+      contains('"%% Dropdown" is a block. Usage: %% Dropdown-Begin'),
+      contains('"%% Hidden" is a block. Usage: %% Hidden-Begin(id)'),
+      contains('"%% Slider" is a one-line command'),
+      contains('Unknown alignment "middle"'),
+      contains('Missing parameter "align"'),
+    ]);
   });
 
   testWidgets('a button warns about required names that match no input', (

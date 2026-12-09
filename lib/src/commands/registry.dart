@@ -34,6 +34,7 @@ import 'package:markdown_widget_builder/src/commands/command.dart';
 import 'package:markdown_widget_builder/src/commands/content_commands.dart';
 import 'package:markdown_widget_builder/src/commands/input_commands.dart';
 import 'package:markdown_widget_builder/src/commands/option_commands.dart';
+import 'package:markdown_widget_builder/src/commands/text_commands.dart';
 
 /// Every command the parser understands. Add new definitions here.
 
@@ -41,6 +42,7 @@ final List<CommandDefinition> _allCommands = [
   ...inputCommands,
   ...optionCommands,
   ...contentCommands,
+  ...textCommands,
   ...buttonCommands,
   ...blockCommands,
 ];
@@ -82,11 +84,20 @@ enum CommandPart { oneLine, begin, end }
   final definition = part == CommandPart.oneLine
       ? _oneLine[base]
       : _blocks[base];
-  if (definition == null) throw CommandError(_unknown(name));
+  if (definition == null) throw CommandError(_unknown(name, base, part));
   return (definition: definition, part: part);
 }
 
-String _unknown(String name) {
+// Heading and alignment names from before 0.0.14, such as `H2Center` or
+// `AlignRight`, where the alignment was part of the name.
+
+final RegExp _retiredAlignment = RegExp(
+  r'^(H[1-6]|Align)(Left|Right|Center|Justify)$',
+);
+
+/// Explains why [name] is not a command, suggesting what was probably meant.
+
+String _unknown(String name, String base, CommandPart part) {
   final lower = name.toLowerCase();
   final candidates = [
     ..._oneLine.keys,
@@ -98,5 +109,26 @@ String _unknown(String name) {
           'Command names are case-sensitive.';
     }
   }
+
+  final retired = _retiredAlignment.firstMatch(base);
+  if (retired != null) {
+    final command = retired.group(1)!;
+    final align = retired.group(2)!.toLowerCase();
+    return '"%% $name" is no longer supported. Write the alignment as a '
+        'parameter: %% $command(text, $align).';
+  }
+
+  // A one-line command written as a block, or a block without -Begin.
+
+  final oneLine = _oneLine[base];
+  if (part != CommandPart.oneLine && oneLine != null) {
+    return '"%% $base" is a one-line command, without -Begin or -End. '
+        'Usage: ${oneLine.usage}';
+  }
+  final block = _blocks[base];
+  if (part == CommandPart.oneLine && block != null) {
+    return '"%% $base" is a block. Usage: ${block.usage} ... %% $base-End';
+  }
+
   return 'Unknown command "$name".';
 }

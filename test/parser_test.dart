@@ -20,6 +20,7 @@ import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/parser/argument_binder.dart';
 import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
+import 'package:markdown_widget_builder/src/widgets/aligned_text.dart';
 import 'package:markdown_widget_builder/src/widgets/checkbox_group.dart';
 import 'package:markdown_widget_builder/src/widgets/command_error_box.dart';
 import 'package:markdown_widget_builder/src/widgets/radio_group.dart';
@@ -47,22 +48,51 @@ void main() {
     expect(find.text('E (x)'), findsOneWidget);
   });
 
-  testWidgets('dropdown consumes its list and keeps the following text', (
+  testWidgets('a dropdown block takes its options from its body', (
     tester,
   ) async {
     const md = '''
-%% Dropdown(D)
+%% Dropdown-Begin(D)
 - One
 - Two
-
-After the list.
+%% Dropdown-End
+- A list after the dropdown stays markdown.
 ''';
     final state = SurveyState();
     await pump(tester, md, state);
 
     expect(state.typeOf('D'), InputType.dropdown);
-    expect(find.text('After the list.'), findsOneWidget);
+    expect(
+      find.text('A list after the dropdown stays markdown.'),
+      findsOneWidget,
+    );
     expect(find.text('- One'), findsNothing);
+    expect(find.byType(CommandErrorBox), findsNothing);
+  });
+
+  testWidgets('headings and aligned text are one-line commands', (
+    tester,
+  ) async {
+    const md = '''
+%% H2(About you)
+%% H3("Part 1, in brief", center)
+%% Align(Thank you, align=right)
+''';
+    await pump(tester, md, SurveyState());
+
+    final texts = tester.widgetList<AlignedText>(find.byType(AlignedText));
+    expect(texts.map((t) => t.content), [
+      'About you',
+      'Part 1, in brief',
+      'Thank you',
+    ]);
+    expect(texts.map((t) => t.align), [
+      TextAlign.left,
+      TextAlign.center,
+      TextAlign.right,
+    ]);
+    expect(texts.map((t) => t.headingLevel), [2, 3, null]);
+    expect(find.byType(CommandErrorBox), findsNothing);
   });
 
   testWidgets('page breaks split the content into pages', (tester) async {
@@ -195,6 +225,9 @@ After the list.
       contains('"id" may contain only'),
       contains('Unknown button type "0"'),
       contains('Invalid time "soon"'),
+      contains('%% H3(text, center)'),
+      contains('"%% H3" is a one-line command'),
+      contains('"%% Dropdown" is a block'),
     ]);
   });
 

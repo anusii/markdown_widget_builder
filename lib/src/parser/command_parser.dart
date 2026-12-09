@@ -36,7 +36,6 @@ import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/parser/argument_binder.dart';
 import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
-import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
 import 'package:markdown_widget_builder/src/parser/page_accumulator.dart';
 import 'package:markdown_widget_builder/src/widgets/command_error_box.dart';
 import 'package:markdown_widget_builder/src/widgets/markdown_text.dart';
@@ -126,15 +125,15 @@ class CommandParser {
         case CommandPart.end:
           throw CommandError(
             '"%% ${token.name}" has no matching '
-            '"%% ${definition.blockKind}-Begin".',
+            '"%% ${definition.name}-Begin".',
           );
 
         case CommandPart.begin:
-          final end = _matchingEnd(tokens, index, definition.blockKind);
+          final end = _matchingEnd(tokens, index, definition.name);
           if (end == null) {
             throw CommandError(
               '"%% ${token.name}" has no matching '
-              '"%% ${definition.blockKind}-End".',
+              '"%% ${definition.name}-End".',
             );
           }
           next = (index: end + 1, textStart: tokens[end].end);
@@ -145,20 +144,9 @@ class CommandParser {
           );
 
         case CommandPart.oneLine:
-          var items = const <String>[];
-          if (definition.readsListBelow) {
-            final textEnd = index + 1 < tokens.length
-                ? tokens[index + 1].start
-                : content.length;
-            final list = parseLeadingList(
-              content.substring(token.end, textEnd),
-            );
-            items = list.items;
-            next = (index: index + 1, textStart: token.end + list.length);
-          }
           definition.render(
             ctx,
-            Invocation(bindArguments(definition, token.args), listBelow: items),
+            Invocation(bindArguments(definition, token.args)),
           );
       }
     } on CommandError catch (e) {
@@ -182,7 +170,7 @@ class CommandParser {
 
         var body = '';
         if (found.part == CommandPart.begin) {
-          final end = _matchingEnd(tokens, i, found.definition.blockKind);
+          final end = _matchingEnd(tokens, i, found.definition.name);
           if (end == null) continue;
           body = content.substring(token.end, tokens[end].start);
         }
@@ -197,28 +185,28 @@ class CommandParser {
   }
 
   /// Index of the `-End` token that closes the block opened at [begin].
-  /// Blocks of the same kind may nest.
+  /// Blocks of the same name may nest.
 
-  int? _matchingEnd(List<CommandToken> tokens, int begin, String kind) {
+  int? _matchingEnd(List<CommandToken> tokens, int begin, String name) {
     int depth = 0;
     for (int i = begin; i < tokens.length; i++) {
       final edge = _blockEdge(tokens[i]);
-      if (edge == null || edge.kind != kind) continue;
+      if (edge == null || edge.name != name) continue;
       depth += edge.isBegin ? 1 : -1;
       if (depth == 0) return i;
     }
     return null;
   }
 
-  /// The block kind of a `-Begin` or `-End` token, or null for anything else.
+  /// The block name of a `-Begin` or `-End` token, or null for anything else.
 
-  ({String kind, bool isBegin})? _blockEdge(CommandToken token) {
+  ({String name, bool isBegin})? _blockEdge(CommandToken token) {
     if (token.error != null) return null;
     try {
       final found = findCommand(token.name);
       if (found.part == CommandPart.oneLine) return null;
       return (
-        kind: found.definition.blockKind,
+        name: found.definition.name,
         isBegin: found.part == CommandPart.begin,
       );
     } on CommandError {

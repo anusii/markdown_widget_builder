@@ -30,6 +30,7 @@ library;
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
+import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
 import 'package:markdown_widget_builder/src/widgets/calendar_field.dart';
 import 'package:markdown_widget_builder/src/widgets/dropdown_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/input_field.dart';
@@ -60,10 +61,10 @@ final List<CommandDefinition> inputCommands = [
     params: [_name, _label],
     render: _renderCalendar,
   ),
-  const CommandDefinition(
+  // A block, like `Menu`, because its options are a list.
+  const CommandDefinition.block(
     'Dropdown',
     params: [_name, _label],
-    readsListBelow: true,
     render: _renderDropdown,
   ),
   const CommandDefinition(
@@ -116,9 +117,11 @@ void _renderCalendar(CommandContext ctx, Invocation call) {
 
 void _renderDropdown(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
-  if (call.listBelow.isEmpty) {
+  final options = parseList(call.body);
+  if (options.isEmpty) {
     throw const CommandError(
-      'A dropdown needs its options as "- option" lines below it.',
+      'A dropdown needs its options as "- option" lines between '
+      '"%% Dropdown-Begin" and "%% Dropdown-End".',
     );
   }
   final label = call['label'];
@@ -129,7 +132,7 @@ void _renderDropdown(CommandContext ctx, Invocation call) {
       name,
       child: DropdownWidget(
         label: label,
-        options: call.listBelow,
+        options: options,
         value: ctx.state.valueOf<String>(name),
         onChanged: (value) => ctx.update(name, value),
       ),

@@ -88,19 +88,13 @@ class CommandDefinition {
   final List<ParamSpec> params;
 
   /// Whether the command is a block written as `Name-Begin` ... `Name-End`.
+  ///
+  /// A command is a block when it wraps something that does not fit in its
+  /// arguments: several lines of content (a description or hidden section)
+  /// or a list (menu items, dropdown options or required inputs). Anything
+  /// that fits on one line, such as a heading, is a one-line command.
 
   final bool isBlock;
-
-  /// Blocks with the same kind close each other. By default this is [name];
-  /// all heading blocks of one level share a kind, so `%% H1Left-Begin` may
-  /// be closed by `%% H1-End`.
-
-  final String blockKind;
-
-  /// Whether the command reads the `- item` lines directly below it, which
-  /// then arrive in [Invocation.listBelow].
-
-  final bool readsListBelow;
 
   /// Runs over the whole document before anything is rendered, e.g. to learn
   /// which inputs are required.
@@ -112,21 +106,16 @@ class CommandDefinition {
   const CommandDefinition(
     this.name, {
     this.params = const [],
-    this.readsListBelow = false,
     this.prepare,
     required this.render,
-  }) : isBlock = false,
-       blockKind = name;
+  }) : isBlock = false;
 
   const CommandDefinition.block(
     this.name, {
     this.params = const [],
-    String? blockKind,
     this.prepare,
     required this.render,
-  }) : isBlock = true,
-       blockKind = blockKind ?? name,
-       readsListBelow = false;
+  }) : isBlock = true;
 
   /// How the command is written, e.g. `%% Slider(name, [min], ...)`.
 
@@ -147,11 +136,7 @@ class Invocation {
 
   final String body;
 
-  /// The `- item` lines below the command, if it reads them.
-
-  final List<String> listBelow;
-
-  const Invocation(this.args, {this.body = '', this.listBelow = const []});
+  const Invocation(this.args, {this.body = ''});
 
   /// The value of [key], or null when it is omitted and has no fallback.
 

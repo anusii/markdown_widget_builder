@@ -28,34 +28,15 @@
 
 library;
 
-/// Parses a list of names, one per line, with or without a leading `- `.
-/// Blank lines are ignored.
+/// Parses the body of a list block (such as dropdown options or required
+/// inputs): one item per line, with or without a leading `- `. Blank lines
+/// are ignored.
 
-List<String> parseNameList(String text) {
+List<String> parseList(String text) {
   return [
     for (final line in text.split('\n'))
       if (line.trim().isNotEmpty) _stripBullet(line.trim()),
   ];
-}
-
-/// Reads the `- item` lines at the start of [text]. Blank lines between them
-/// are skipped. Returns the items and the length of text they occupy.
-
-({List<String> items, int length}) parseLeadingList(String text) {
-  final items = <String>[];
-  int length = 0;
-
-  for (final line in text.split('\n')) {
-    final trimmed = line.trim();
-    if (trimmed.startsWith('- ')) {
-      items.add(_stripBullet(trimmed));
-    } else if (trimmed.isNotEmpty) {
-      break;
-    }
-    length += line.length + 1;
-  }
-
-  return (items: items, length: length.clamp(0, text.length));
 }
 
 String _stripBullet(String line) =>

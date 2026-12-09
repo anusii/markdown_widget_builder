@@ -25,11 +25,12 @@ particular option is chosen.
 
 2. Which building did you visit? (Required for saving)
 
-%% Dropdown(building, label=Building)
+%% Dropdown-Begin(building, label=Building)
 - Hancock Library
 - Birch Building
 - Chifley Library
 - Somewhere else
+%% Dropdown-End
 
 %% EmptyLine
 
@@ -118,7 +119,7 @@ optional.
    This slider runs from 0 to 100, the default range. A required slider must
    be moved before the survey can be saved.
 
-%% H1Justify-Begin😭☹️🙂️😄%% H1Justify-End
+%% H1(😭☹️🙂️😄, justify)
 
 %% Slider(mood)
 
@@ -129,7 +130,7 @@ optional.
    All five values are given by position: the name, lowest 1, highest 5,
    starting at 3, in steps of 1.
 
-%% AlignJustify-Begin  12345  %% AlignJustify-End
+%% Align(12345, justify)
 
 %% Slider(satisfaction, 1, 5, 3, 1)
 
@@ -193,26 +194,26 @@ This is a description box. It also supports **markdown formatting**, including
 
 Next are headings of each size, and text with each alignment.
 
-%% H1Left-Begin Heading 1 %% H1Left-End
+%% H1(Heading 1)
 
-%% H2Left-Begin Heading 2 %% H2Left-End
+%% H2(Heading 2)
 
-%% H3Left-Begin Heading 3 %% H3Left-End
+%% H3(Heading 3)
 
-%% H4Left-Begin Heading 4 %% H4Left-End
+%% H4(Heading 4)
 
-%% H5Left-Begin Heading 5 %% H5Left-End
+%% H5(Heading 5)
 
-%% H6Left-Begin Heading 6 %% H6Left-End
+%% H6(Heading 6)
 
-%% AlignLeft-Begin Left-aligned text %% AlignLeft-End
+%% Align(Left-aligned text, left)
 
-%% AlignCenter-Begin Centred text %% AlignCenter-End
+%% Align(Centred text, center)
 
-%% AlignRight-Begin Right-aligned text %% AlignRight-End
+%% Align(Right-aligned text, right)
 
-%% AlignJustify-Begin Justified text, with the words spread evenly across the
-line. %% AlignJustify-End
+%% Align("Justified text, with the words spread evenly across the line.",
+justify)
 
 %% PageBreak
 
@@ -268,8 +269,7 @@ timer. They can add context to questions or give instructions.
 
 %% Video(sample_video.mp4)
 
-%% H6Right-Begin 📍The Birch Building, ANU. Filmed by @tonypioneer.
-%% H6Right-End
+%% H6("📍The Birch Building, ANU. Filmed by @tonypioneer.", right)
 
 %% EmptyLine
 
@@ -286,19 +286,19 @@ timer. They can add context to questions or give instructions.
 
 %% EmptyLine
 
-%% AlignCenter-Begin Original %% AlignCenter-End
+%% Align(Original, center)
 
 %% Image(sample_image.jpg)
 
-%% H6Right-Begin 📍Hancock Library, ANU. Photo by @tonypioneer. %% H6Right-End
+%% H6("📍Hancock Library, ANU. Photo by @tonypioneer.", right)
 
-%% AlignCenter-Begin Resized (400 x 300) %% AlignCenter-End
+%% Align(Resized (400 x 300), center)
 
 %% Image(sample_image.jpg, 400, 300)
 
 %% EmptyLine
 
-%% AlignCenter-Begin Resized (133 x 100) %% AlignCenter-End
+%% Align(Resized (133 x 100), center)
 
 %% Image(sample_image.jpg, width=133, height=100)
 
@@ -373,10 +373,11 @@ How do you take it?
 %% Radio(coffee_style, milk, With milk, hidden=milk_kind)
 
 %% Hidden-Begin(milk_kind)
-%% Dropdown(milk, label=Which milk?)
+%% Dropdown-Begin(milk, label=Which milk?)
 - Dairy
 - Oat
 - Soy
+%% Dropdown-End
 %% Hidden-End
 %% Hidden-End
 
@@ -445,3 +446,21 @@ Now: \%% Button(Save, save). Use submit for 1 and callback for 2.
 %% Timer(soon)
 
 Now: \%% Timer(5m)
+
+%% EmptyLine
+
+6. Headings and aligned text are one-line commands. The alignment is a
+   parameter, not part of the name.
+
+%% H3Center-Begin Part 1 %% H3-End
+
+Now: \%% H3(Part 1, center)
+
+%% EmptyLine
+
+7. Dropdown options go inside a block, like menu items.
+
+%% Dropdown(pet_kind)
+
+Now: \%% Dropdown-Begin(pet_kind), the options as "- option" lines, then
+\%% Dropdown-End

@@ -121,6 +121,11 @@ content
 %% Name-End
 ```
 
+A command is a block only when it wraps several lines of content
+([`Description`](#description), [`Hidden`](#hidden)) or a list
+([`Dropdown`](#dropdown), [`Menu`](#menu), [`Button`](#button)). Everything
+else, including headings and aligned text, is a one-line command.
+
 Command names are case-sensitive: `InputSL` works, `inputSL` does not.
 
 ### Names and Ids
@@ -192,6 +197,7 @@ the reason, where it was written:
 | `%% Slider(mood, scale=1)`   | Unknown parameter "scale".               |
 | `%% Slider(mood, 0, 10, 50)` | "value" must be between "min" and "max". |
 | `%% Hidden-Begin(a)` alone   | No matching "%% Hidden-End".             |
+| `%% H2-Begin Hi %% H2-End`   | "%% H2" is a one-line command.           |
 
 ## Command Index
 
@@ -275,12 +281,13 @@ Output: `"last_visit": "2026-11-30"` (YYYY-MM-DD).
 
 ### Dropdown
 
-A dropdown list. Its options are the `- item` lines directly below it.
+A dropdown list. Its options go between `-Begin` and `-End`, one per line.
 
 ```text
-%% Dropdown(name, [label])
+%% Dropdown-Begin(name, [label])
 - option
 - option
+%% Dropdown-End
 ```
 
 | Parameter | Default | Meaning                              |
@@ -291,10 +298,11 @@ A dropdown list. Its options are the `- item` lines directly below it.
 ```markdown
 How do you usually travel to work?
 
-%% Dropdown(travel)
+%% Dropdown-Begin(travel)
 - Walk
 - Bike
 - Public transport
+%% Dropdown-End
 ```
 
 Output: `"travel": "Public transport"`, the text of the chosen option.
@@ -473,33 +481,43 @@ following problems?
 
 ### Headings
 
-Plain text in a heading size from `H1` (largest) to `H6`, optionally aligned
-with `Left`, `Right`, `Center` or `Justify`.
+Plain text in a heading size from `H1` (largest) to `H6`.
 
 ```text
-%% H<level>[alignment]-Begin text %% H<level>[alignment]-End
+%% H1(text, [align])
 ```
+
+| Parameter | Default | Meaning                                 |
+|-----------|---------|-----------------------------------------|
+| `text`    | —       | The heading; quote it if it has a comma |
+| `align`   | `left`  | `left`, `right`, `center` or `justify`  |
 
 ```markdown
-%% H2-Begin About You %% H2-End
-%% H3Center-Begin Part 1 %% H3-End
-%% H1Justify-Begin 😭 ☹️ 🙂 😄 %% H1Justify-End
+%% H2(About You)
+%% H3(Part 1, center)
+%% H6("Hancock Library, ANU", right)
+%% H1(😭 ☹️ 🙂 😄, justify)
 ```
 
-The end may repeat the alignment or leave it out. `Justify` spreads words,
-or characters if there are no spaces, across the full width: the last line
-makes a scale to put above a slider.
+`justify` spreads words, or characters if there are no spaces, across the
+full width: the last line makes a scale to put above a slider.
 
 ### Align
 
-Plain text aligned `Left`, `Right`, `Center` or `Justify`.
+Plain text, aligned.
 
 ```text
-%% Align<alignment>-Begin text %% Align<alignment>-End
+%% Align(text, align)
 ```
 
+| Parameter | Default | Meaning                                |
+|-----------|---------|----------------------------------------|
+| `text`    | —       | The text; quote it if it has a comma   |
+| `align`   | —       | `left`, `right`, `center` or `justify` |
+
 ```markdown
-%% AlignRight-Begin Thank you for taking part. %% AlignRight-End
+%% Align(Thank you for taking part., right)
+%% Align(12345, justify)
 ```
 
 ### EmptyLine
@@ -713,27 +731,31 @@ It accepts POST requests at `http://127.0.0.1:8081/receive-json`.
 
 ## Upgrading from 0.0.13
 
-Version 0.0.14 reads commands with a new parser. Most surveys work as they
-are, but some old forms are no longer accepted. These now show an
-[error box](#errors) where they are written, instead of being guessed at
-or silently dropped, so open each page of an old survey and fix any red
-boxes.
+Version 0.0.14 reads commands with a new parser. Most inputs work as they
+are, but headings, aligned text, dropdowns and some other old forms must be
+rewritten. These now show an [error box](#errors) where they are written,
+instead of being guessed at or silently dropped, so open each page of an old
+survey and fix any red boxes.
 
 <!-- markdownlint-disable MD013 -->
 
 ### No Longer Supported
 
-| Feature                           | Before 0.0.14                       | From 0.0.14                                 |
-|-----------------------------------|-------------------------------------|---------------------------------------------|
-| Command names in any letter case  | `%% inputsl(name)`                  | `%% InputSL(name)`                          |
-| Spaces or symbols in input names  | `%% InputSL(Your Name)`             | `%% InputSL(your_name, label=Your Name)`    |
-| Spaces or symbols in hidden ids   | `%% Hidden-Begin(Hidden 1)`         | `%% Hidden-Begin(hidden_1)`                 |
-| Button types as numbers           | `%% Button(Save, 0)`                | `%% Button(Save, save)`                     |
-|                                   | `%% Button(Send, 1, https://…)`     | `%% Button(Send, submit, https://…)`        |
-|                                   | `%% Button(Done, 2)`                | `%% Button(Done, callback)`                 |
-| Unknown button types              | `%% Button(Go, sav)` saved the file | Error box: unknown button type              |
-| Times that cannot be read         | `%% Timer(soon)` counted 0 seconds  | Error box: invalid time                     |
-| `AlignJust` and `H1Just`          | In the old README, but never worked | `AlignJustify` and `H1Justify`              |
+| Feature                          | Before 0.0.14                               | From 0.0.14                                                |
+|----------------------------------|---------------------------------------------|------------------------------------------------------------|
+| Command names in any letter case | `%% inputsl(name)`                          | `%% InputSL(name)`                                         |
+| Spaces or symbols in input names | `%% InputSL(Your Name)`                     | `%% InputSL(your_name, label=Your Name)`                   |
+| Spaces or symbols in hidden ids  | `%% Hidden-Begin(Hidden 1)`                 | `%% Hidden-Begin(hidden_1)`                                |
+| Button types as numbers          | `%% Button(Save, 0)`                        | `%% Button(Save, save)`                                    |
+|                                  | `%% Button(Send, 1, https://…)`             | `%% Button(Send, submit, https://…)`                       |
+|                                  | `%% Button(Done, 2)`                        | `%% Button(Done, callback)`                                |
+| Unknown button types             | `%% Button(Go, sav)` saved the file         | Error box: unknown button type                             |
+| Times that cannot be read        | `%% Timer(soon)` counted 0 seconds          | Error box: invalid time                                    |
+| `AlignJust` and `H1Just`         | In the old README, but never worked         | `%% Align(text, justify)`                                  |
+| Headings as blocks               | `%% H2-Begin About You %% H2-End`           | `%% H2(About You)`                                         |
+| Alignment in the command name    | `%% H3Center-Begin Part 1 %% H3-End`        | `%% H3(Part 1, center)`                                    |
+|                                  | `%% AlignRight-Begin Bye %% AlignRight-End` | `%% Align(Bye, right)`                                     |
+| Dropdown options below the line  | `%% Dropdown(travel)` + `- Walk`            | `%% Dropdown-Begin(travel)` + `- Walk` + `%% Dropdown-End` |
 
 The rules for names and ids are in [Names and Ids](#names-and-ids).
 
@@ -769,8 +791,12 @@ The rules for names and ids are in [Names and Ids](#names-and-ids).
    boxes a `label` if they should show text.
 3. Replace button types `0`, `1` and `2` with `save`, `submit` and
    `callback`.
-4. Mark required sliders clearly, as people must now move them.
-5. Update any code that reads the output: unanswered inputs are left out,
+4. Rewrite headings and aligned text as one-line commands, e.g.
+   `%% H3(Part 1, center)`; quote any text that contains a comma. Close
+   each dropdown's options with `%% Dropdown-End`, and change its first
+   line to `%% Dropdown-Begin(...)`.
+5. Mark required sliders clearly, as people must now move them.
+6. Update any code that reads the output: unanswered inputs are left out,
    and keys follow the names you chose in step 2.
 
 ## Extending the Package
@@ -789,3 +815,8 @@ To add a command, write a `CommandDefinition` with its parameters and a
 `render` function, and add it to `commands/registry.dart`. The parser,
 argument checks and error boxes need no change. A new kind of input also
 needs an `InputType`. The tests in `test/` show how to check a command.
+
+Use `CommandDefinition.block` only when the command wraps several lines of
+content or a list; anything that fits in its arguments is a one-line
+command. The registry then explains a command written in the wrong form,
+such as `%% H2-Begin` or a `%% Dropdown` without `-Begin`.

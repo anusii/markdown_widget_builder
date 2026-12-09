@@ -55,9 +55,8 @@ final List<CommandDefinition> buttonCommands = [
   CommandDefinition.block(
     'Button',
     params: _buttonParams,
-    prepare: (state, call) =>
-        state.requiredNames.addAll(parseNameList(call.body)),
-    render: (ctx, call) => _renderButton(ctx, call, parseNameList(call.body)),
+    prepare: (state, call) => state.requiredNames.addAll(parseList(call.body)),
+    render: (ctx, call) => _renderButton(ctx, call, parseList(call.body)),
   ),
 ];
 

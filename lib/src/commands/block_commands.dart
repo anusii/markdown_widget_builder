@@ -1,4 +1,4 @@
-/// Block commands: menus, descriptions, headings, alignment and hidden sections.
+/// Block commands: menus, descriptions and hidden sections.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -31,13 +31,12 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
-import 'package:markdown_widget_builder/src/widgets/aligned_text.dart';
 import 'package:markdown_widget_builder/src/widgets/description_box.dart';
 import 'package:markdown_widget_builder/src/widgets/menu_widget.dart';
 
-const List<String> _alignments = ['Left', 'Right', 'Center', 'Justify'];
-
-/// Blocks written as `%% Name-Begin` ... `%% Name-End`.
+/// Blocks written as `%% Name-Begin` ... `%% Name-End`. Each wraps several
+/// lines of content or a list. `Dropdown` and the block form of `Button` are
+/// defined with the other inputs and buttons.
 
 final List<CommandDefinition> blockCommands = [
   const CommandDefinition.block('Menu', render: _renderMenu),
@@ -50,30 +49,6 @@ final List<CommandDefinition> blockCommands = [
     params: [ParamSpec('id', required: true)],
     render: _renderHidden,
   ),
-
-  // `H1` to `H6`, each optionally aligned, e.g. `H2Center`.
-  for (int level = 1; level <= 6; level++)
-    for (final align in ['', ..._alignments])
-      CommandDefinition.block(
-        'H$level$align',
-        blockKind: 'H$level',
-        render: (ctx, call) => ctx.page.add(
-          AlignedText(
-            content: _plainText(call.body),
-            align: align.isEmpty ? 'Left' : align,
-            headingLevel: level,
-          ),
-        ),
-      ),
-
-  // `AlignLeft`, `AlignRight`, `AlignCenter` and `AlignJustify`.
-  for (final align in _alignments)
-    CommandDefinition.block(
-      'Align$align',
-      render: (ctx, call) => ctx.page.add(
-        AlignedText(content: _plainText(call.body), align: align),
-      ),
-    ),
 ];
 
 /// A menu of the `## Title` sections below it. At the top level, the menu
@@ -105,7 +80,3 @@ void _renderHidden(CommandContext ctx, Invocation call) {
     ),
   );
 }
-
-/// Text of a heading or aligned block, where `\%` stands for `%`.
-
-String _plainText(String body) => body.replaceAll(r'\%', '%').trim();

@@ -40,9 +40,10 @@ import 'package:markdown_widget_builder/src/utils/justify_text.dart';
 class AlignedText extends StatelessWidget {
   final String content;
 
-  /// `Left`, `Right`, `Center` or `Justify`.
+  /// How the text is aligned. [TextAlign.justify] spreads the words, or the
+  /// characters of text without spaces, across the full width.
 
-  final String align;
+  final TextAlign align;
 
   /// The heading level, or null for body text.
 
@@ -64,12 +65,6 @@ class AlignedText extends StatelessWidget {
     6: 12,
   };
 
-  static const Map<String, TextAlign> _alignments = {
-    'Left': TextAlign.left,
-    'Right': TextAlign.right,
-    'Center': TextAlign.center,
-  };
-
   @override
   Widget build(BuildContext context) {
     final width = screenWidth(context) * contentWidthFactor;
@@ -87,15 +82,11 @@ class AlignedText extends StatelessWidget {
       child: Container(
         width: width,
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        child: align == 'Justify'
+        child: align == TextAlign.justify
             ? RichText(
                 text: TextSpan(children: justifyText(content, style, width)),
               )
-            : Text(
-                content,
-                textAlign: _alignments[align] ?? TextAlign.left,
-                style: style,
-              ),
+            : Text(content, textAlign: align, style: style),
       ),
     );
   }
