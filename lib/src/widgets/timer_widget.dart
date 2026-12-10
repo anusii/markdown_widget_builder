@@ -31,10 +31,12 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor, screenWidth;
+
+/// A countdown timer with Start, Pause and Reset buttons.
 
 class TimerWidget extends StatefulWidget {
   final int totalSeconds;
@@ -134,8 +136,9 @@ class _TimerWidgetState extends State<TimerWidget> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ElevatedButton(
-                  onPressed:
-                      _isRunning && !_isPaused ? _pauseTimer : _startTimer,
+                  onPressed: _isRunning && !_isPaused
+                      ? _pauseTimer
+                      : _startTimer,
                   child: Text(_isRunning && !_isPaused ? 'Pause' : 'Start'),
                 ),
                 const SizedBox(width: 16),

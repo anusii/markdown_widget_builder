@@ -29,13 +29,14 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/link_launcher.dart';
+
+/// Ordinary markdown text between commands.
 
 class MarkdownText extends StatelessWidget {
   final String data;
@@ -49,23 +50,8 @@ class MarkdownText extends StatelessWidget {
         widthFactor: contentWidthFactor,
         child: MarkdownBody(
           data: data,
-          onTapLink: (text, href, title) async {
-            if (href != null) {
-              final uri = Uri.parse(href);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri);
-              } else {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Could not launch $href')),
-                  );
-                }
-              }
-            }
-          },
-          styleSheet: MarkdownStyleSheet(
-            p: const TextStyle(fontSize: 16),
-          ),
+          onTapLink: (text, href, title) => openLink(context, href),
+          styleSheet: MarkdownStyleSheet(p: const TextStyle(fontSize: 16)),
         ),
       ),
     );

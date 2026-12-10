@@ -29,20 +29,24 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor;
 
+/// A dropdown list of options.
+
 class DropdownWidget extends StatefulWidget {
-  final String name;
+  /// Text shown inside the field's border, if any.
+
+  final String? label;
   final List<String> options;
   final String? value;
   final ValueChanged<String?> onChanged;
 
   const DropdownWidget({
     super.key,
-    required this.name,
+    this.label,
     required this.options,
     this.value,
     required this.onChanged,
@@ -79,15 +83,18 @@ class _DropdownWidgetState extends State<DropdownWidget> {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: widget.label,
             ),
-            initialValue: _selectedValue,
+            // A stale value (e.g. after the markdown changed) must not reach
+            // the dropdown, which asserts that its value is one of the items.
+
+            initialValue: widget.options.contains(_selectedValue)
+                ? _selectedValue
+                : null,
             items: widget.options.map((String value) {
-              return DropdownMenuItem<String>(
-                value: value,
-                child: Text(value),
-              );
+              return DropdownMenuItem<String>(value: value, child: Text(value));
             }).toList(),
             onChanged: (String? newValue) {
               setState(() {

@@ -7,313 +7,816 @@
 
 # Markdown Widget Builder
 
-This package is designed to define human-computer interaction widgets
-to build a Flutter widget as a markdown page using a markdown-like
-syntax, making it suitable for use in surveys and similar scenarios.
-
-The following is the syntax to generate interactive surveys in
-markdown pages.
-
-## Survey Menu
-
-`%% Menu-Begin` and `%% Menu-End` will be recognised as the beginning and
-end of the menu. The content between this group of tags must be a list, and
-each item in the list will be recognised as a separate survey. The content of
-each survey needs to be defined in the subsequent sections of the markdown
-file, with the same name used as the title.
-
-For example, the following snippet from the markdown file:
+Write a survey in markdown and show it in Flutter as a working form. Ordinary
+markdown is shown as text; lines starting with `%%` become widgets.
 
 ```markdown
-%% Menu-Begin
-- GAD-7 Survey
-- PHQ-9 Survey
-- Symptom Checker
-%% Menu-End
+How would you rate your mood today?
 
-## GAD-7 Survey
-Description: The Generalized Anxiety Disorder 7 (GAD-7) is a self-report
-questionnaire used to assess the severity of generalized anxiety disorder (GAD).
-
-## PHQ-9 Survey
-Description: The Patient Health Questionnaire 9 (PHQ-9) is a self-report
-questionnaire used to assess the severity of depression.
-
-## Symptom Checker
-Description: The Symptom Checker is a self-report questionnaire used to assess
-the severity of symptoms.
+%% Slider(mood, 0, 10, 5)
 ```
 
-will generate a list of surveys with the titles `GAD-7 Survey`, `PHQ-9 Survey`,
-and `Symptom Checker`. If users click on any of these surveys, they will be
-redirected to the `Survey Details` page with the corresponding survey details.
+## Contents
 
-## Slider Bar
+- [Quick Start](#quick-start)
+- [Writing Commands](#writing-commands)
+- [Command Index](#command-index)
+- [Inputs](#inputs)
+- [Follow-up Questions](#follow-up-questions)
+- [Buttons](#buttons)
+- [Layout](#layout)
+- [Media](#media)
+- [Output](#output)
+- [Using the Widget](#using-the-widget)
+- [Upgrading from 0.0.13](#upgrading-from-0013)
+- [Extending the Package](#extending-the-package)
 
-`%% Slider(name,min,max,defaultValue,step)` will be recognised as a slider bar
-with the given `name`, `min`, `max`, `defaultValue`, and `step` values. The
-slider bar will be displayed on the `Survey Details` page.
+## Quick Start
 
-For example, the following snippet from the markdown file:
+Requires Flutter 3.47 or later.
 
-```markdown
-%% Slider(Question 1,1,4,1,1)
+```bash
+flutter pub add markdown_widget_builder
 ```
 
-## Button
+On Linux, video and audio also need system libraries: libmpv for video
+(used by `media_kit`) and GStreamer for audio (used by `audioplayers`). On
+Debian or Ubuntu:
 
-`%% Button-Begin(label,type,path)` and `%% Button-End` will be recognised as a
-button. The parameter `label` is the text displayed on the button, `type` is
-the type of the button (0 - Save to JSON file (default), 1 - Submit to URL,
-2 - Run the custom function set by user), and `path` is the path to redirect
-to or save to when the button is clicked. The default file name is
-`result.json`. The button will be displayed on the `Survey Details` page.
-
-Between the `Button-Begin` and `Button-End` tags is a list of widget IDs
-containing all required fields. When the button is clicked, the widget will
-check if all required fields are filled in. If all required fields are filled
-in, the widget will save the data to the specified path or submit it to the
-specified URL. If any required fields are not filled in, the widget will display
-an error message and prevent the data from being saved or submitted.
-
-For example, the following snippet from the markdown file:
-
-```markdown
-%% Button-Begin(Save,0)
-- Question 1
-- Question 4
-%% Button-End
+```bash
+sudo apt install libmpv-dev mpv libgstreamer1.0-dev \
+  libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good
 ```
 
-## Radio Button
+Without them the Linux build fails or media does not play.
+`gstreamer1.0-plugins-good` lets GStreamer decode MP3 and other common
+formats. For other distributions, see the Linux notes of `media_kit` and
+`audioplayers`. Other platforms need nothing extra.
 
-`%% Radio(name,value,label,hidden)` will be recognised as a radio button with
-the given `name`, `value`, `label` and `hidden_content`. Users can use escape
-characters `\(`, `\)`, and `\"` to display parentheses and quotation marks
-in the label. The radio button will be displayed on the `Survey Details` page.
-
-For example, the following snippet from the markdown file:
+Save a survey as `assets/survey.md` and list it under `flutter: assets:` in
+your app's `pubspec.yaml`:
 
 ```markdown
-%% Radio(Radio1,1,"Option 1")
-%% Radio(Radio1,2,"Option 2 \(Recommended\)",Hidden 1)
+What is your name?
+
+%% InputSL(full_name)
+
+%% Button(Done, callback)
 ```
 
-## Checkbox
+Show it:
 
-`%% Checkbox(name,value,label,hidden)` will be recognised as a checkbox with
-the given `name`, `value`, `label` and `hidden_content`. Users can use escape
-characters `\(`, `\)`, and `\"` to display parentheses and quotation marks
-in the label. The checkbox will be displayed on the `Survey Details` page.
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
-For example, the following snippet from the markdown file:
+import 'package:markdown_widget_builder/markdown_widget_builder.dart';
 
-```markdown
-%% Checkbox(Checkbox1,A,"Option 1")
-%% Checkbox(Checkbox1,B,"Option 2 \(Recommended\)")
-%% Checkbox(Checkbox1,C,"Option 3",Hidden 1)
+void main() => runApp(const MaterialApp(home: SurveyPage()));
+
+class SurveyPage extends StatelessWidget {
+  const SurveyPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Survey')),
+      body: FutureBuilder<String>(
+        future: rootBundle.loadString('assets/survey.md'),
+        builder: (context, snapshot) => snapshot.hasData
+            ? SingleChildScrollView(
+                child: MarkdownWidgetBuilder(
+                  content: snapshot.data!,
+                  title: 'Survey',
+                  onSubmit: (responses) => debugPrint('$responses'),
+                ),
+              )
+            : const Center(child: CircularProgressIndicator()),
+      ),
+    );
+  }
+}
 ```
 
-## Hidden
+Keep the builder inside a `Scaffold` (it shows messages in snack bars) and a
+scroll view (surveys are usually taller than the screen).
 
-If the user needs to answer the next question after selecting a specific radio
-button or checkbox, you can use the `%% Hidden` command. The `Hidden` command
-consists of two parts: `Hidden-Begin` and `Hidden-End`. The content to be
-hidden is placed between these two parts.
+## Writing Commands
 
-For example, the following snippet from the markdown file:
+### Command Format
+
+A command is `%%` followed by the command name and, usually, arguments in
+brackets:
+
+```text
+%% Name(argument, argument, ...)
+```
+
+Spaces after `%%` are optional. A block command wraps content between a
+`-Begin` and an `-End` line:
+
+```text
+%% Name-Begin(arguments)
+content
+%% Name-End
+```
+
+A command is a block only when it wraps several lines of content
+([`Description`](#description), [`Hidden`](#hidden)) or a list
+([`Dropdown`](#dropdown), [`Menu`](#menu), [`Button`](#button)). Everything
+else, including headings and aligned text, is a one-line command.
+
+Command names are case-sensitive: `InputSL` works, `inputSL` does not.
+
+### Names and Ids
+
+Every input has a **name**, and every hidden section an **id**. They identify
+the input or section: a name is the key of the answer in the output, and
+names and ids are how other commands refer to them.
+
+Names and ids may contain only letters, digits, `_`, `-` and `.`, with no
+spaces. They never need quotes, and are case-sensitive.
+
+| Valid                                    | Not valid                   |
+|------------------------------------------|-----------------------------|
+| `mood`, `last_visit`, `Q2.1`, `pain-now` | `last visit`, `a,b`, `Q(1)` |
+
+Text that people read, such as a field's label, goes in a separate `label`
+parameter and may contain anything:
 
 ```markdown
-%% Hidden-Begin(Hidden 1)
-Please answer the following question after selecting Option 1.
-InputML(HiddenQuestion)
+%% InputSL(full_name, label=Your full name)
+```
+
+Letters from any script are allowed, so `心情` is a valid name.
+
+### Parameters
+
+Parameters may be given by position, by name (`key=value`), or both.
+Positional values come first; named values may follow in any order.
+
+```markdown
+%% Slider(mood, 0, 10, 5)
+%% Slider(name=mood, max=10, value=5)
+%% Slider(mood, max=10)
+```
+
+Optional parameters may be left out and take their default. To skip one by
+position, leave it empty: `%% Image(photo.jpg,,300)` sets only the height.
+
+### Text Values
+
+Labels, values and other text may contain spaces and balanced brackets as
+they are. Spaces around a value are removed. A value may run over several
+lines; the line breaks become spaces, and a blank line ends the command.
+
+Put a value in quotes (`"..."` or `'...'`) when it contains a comma or an
+unbalanced bracket. A quote counts only as the first character of a value,
+so `Don't know` needs none.
+
+| Escape | Gives      | Escape | Gives |
+|--------|------------|--------|-------|
+| `\,`   | `,`        | `\'`   | `'`   |
+| `\(`   | `(`        | `\=`   | `=`   |
+| `\)`   | `)`        | `\%`   | `%`   |
+| `\"`   | `"`        | `\\`   | `\`   |
+| `\n`   | Line break |        |       |
+
+Any other backslash is kept. Use `\=` when an unquoted value starts with a
+word followed by `=`. Write `\%%` in ordinary text to show `%%`.
+
+### Errors
+
+A command that cannot be rendered is shown in a red box, with its source and
+the reason, where it was written:
+
+| Written                      | Reported (shortened)                     |
+|------------------------------|------------------------------------------|
+| `%% inputSL(full_name)`      | Unknown command; did you mean "InputSL"? |
+| `%% InputSL(last visit)`     | Invalid "name"; try "last_visit".        |
+| `%% Slider(mood, scale=1)`   | Unknown parameter "scale".               |
+| `%% Slider(mood, 0, 10, 50)` | "value" must be between "min" and "max". |
+| `%% Hidden-Begin(a)` alone   | No matching "%% Hidden-End".             |
+| `%% H2-Begin Hi %% H2-End`   | "%% H2" is a one-line command.           |
+
+## Command Index
+
+| Command                       | Purpose                               |
+|-------------------------------|---------------------------------------|
+| [`InputSL`](#inputsl)         | One-line text box                     |
+| [`InputML`](#inputml)         | Multi-line text box                   |
+| [`Calendar`](#calendar)       | Date picker                           |
+| [`Dropdown`](#dropdown)       | Dropdown list                         |
+| [`Slider`](#slider)           | Slider                                |
+| [`Radio`](#radio)             | Radio button (one choice)             |
+| [`Checkbox`](#checkbox)       | Checkbox (several choices)            |
+| [`Hidden`](#hidden)           | Section shown only after some answers |
+| [`Button`](#button)           | Save, send or hand over the answers   |
+| [`Description`](#description) | Markdown in a grey box                |
+| [`H1` to `H6`](#headings)     | Headings                              |
+| [`Align`](#align)             | Aligned text                          |
+| [`EmptyLine`](#emptyline)     | Vertical space                        |
+| [`PageBreak`](#pagebreak)     | New page                              |
+| [`Menu`](#menu)               | Menu of several surveys               |
+| [`Image`](#image)             | Image                                 |
+| [`Video`](#video)             | Video player                          |
+| [`Audio`](#audio)             | Audio player                          |
+| [`Timer`](#timer)             | Countdown timer                       |
+
+## Inputs
+
+### InputSL
+
+A one-line text box.
+
+```text
+%% InputSL(name, [label])
+```
+
+| Parameter | Default | Meaning                            |
+|-----------|---------|------------------------------------|
+| `name`    | —       | Name of the input                  |
+| `label`   | None    | Text shown inside the box's border |
+
+```markdown
+What is your name?
+
+%% InputSL(full_name, label=Full name)
+```
+
+Output: `"full_name": "Alex Lee"`. Left out if empty.
+
+### InputML
+
+A text box that grows to several lines. Parameters as [`InputSL`](#inputsl).
+
+```markdown
+Anything else you would like to tell us?
+
+%% InputML(comments)
+```
+
+Output: `"comments": "Text with\nline breaks"`.
+
+### Calendar
+
+A date picker.
+
+```text
+%% Calendar(name, [label])
+```
+
+| Parameter | Default | Meaning                              |
+|-----------|---------|--------------------------------------|
+| `name`    | —       | Name of the input                    |
+| `label`   | None    | Text shown inside the field's border |
+
+```markdown
+When did you last see a doctor?
+
+%% Calendar(last_visit)
+```
+
+Output: `"last_visit": "2026-11-30"` (YYYY-MM-DD).
+
+### Dropdown
+
+A dropdown list. Its options go between `-Begin` and `-End`, one per line.
+
+```text
+%% Dropdown-Begin(name, [label])
+- option
+- option
+%% Dropdown-End
+```
+
+| Parameter | Default | Meaning                              |
+|-----------|---------|--------------------------------------|
+| `name`    | —       | Name of the input                    |
+| `label`   | None    | Text shown inside the field's border |
+
+```markdown
+How do you usually travel to work?
+
+%% Dropdown-Begin(travel)
+- Walk
+- Bike
+- Public transport
+%% Dropdown-End
+```
+
+Output: `"travel": "Public transport"`, the text of the chosen option.
+
+### Slider
+
+A slider for choosing a number.
+
+```text
+%% Slider(name, [min], [max], [value], [step])
+```
+
+| Parameter | Default | Meaning                                 |
+|-----------|---------|-----------------------------------------|
+| `name`    | —       | Name of the input                       |
+| `min`     | `0`     | Lowest value; may be negative           |
+| `max`     | `100`   | Highest value                           |
+| `value`   | `min`   | Starting value                          |
+| `step`    | `1`     | Distance between values; may be decimal |
+
+```markdown
+How would you rate your mood today?
+
+%% Slider(mood, 0, 10, 5)
+
+%% Slider(name=temperature, min=-5, max=5, step=0.5)
+```
+
+Output: `"mood": 7.0`. A slider always has a value, so it is always in the
+output; if it is required, the user must move it at least once.
+
+### Radio
+
+One option of a question with a single answer. Consecutive `Radio` commands
+with the same name form one question.
+
+```text
+%% Radio(name, value, [label], [hidden])
+```
+
+| Parameter | Default | Meaning                                        |
+|-----------|---------|------------------------------------------------|
+| `name`    | —       | Name of the question                           |
+| `value`   | —       | Saved in the output when this option is chosen |
+| `label`   | `value` | Text shown next to the option                  |
+| `hidden`  | None    | Id of a [hidden section](#hidden) to open      |
+
+```markdown
+Do you smoke?
+
+%% Radio(smoker, daily, Yes (every day))
+%% Radio(smoker, sometimes, "Yes, but not every day")
+%% Radio(smoker, no, No)
+```
+
+A label that contains a comma must be quoted, as in the second line;
+otherwise the text after the comma would be read as the next parameter.
+When the value and label are the same, leave out the label:
+`%% Radio(smoker, No)`.
+
+Output: `"smoker": "sometimes"`.
+
+### Checkbox
+
+One option of a question with any number of answers. Parameters as
+[`Radio`](#radio).
+
+```markdown
+Which of these do you do each week?
+
+%% Checkbox(exercise, run, Running)
+%% Checkbox(exercise, swim, Swimming)
+%% Checkbox(exercise, gym, Gym (weights or classes))
+```
+
+Output: `"exercise": ["run", "gym"]`. Left out if nothing is ticked.
+
+## Follow-up Questions
+
+### Hidden
+
+A section that is shown only while a linked option is selected.
+
+```text
+%% Hidden-Begin(id)
+content
 %% Hidden-End
 ```
 
-In this example, `Hidden 1` is the ID of the hidden content. We can add
-arguments to the `%% Radio` or `%% Checkbox` command to bind this hidden
-content. The specific approach is as follows:
+| Parameter | Default | Meaning                                 |
+|-----------|---------|-----------------------------------------|
+| `id`      | —       | Id that options refer to with `hidden=` |
 
 ```markdown
-%% Radio(Radio1,1,"Option 1",Hidden 1)
-%% Checkbox(Checkbox1,A,"Option 1",Hidden 1)
+%% Radio(smoker, yes, Yes, hidden=smoking)
+%% Radio(smoker, no, No)
+
+%% Hidden-Begin(smoking)
+How many cigarettes a day?
+
+%% Slider(per_day, max=40)
+%% Hidden-End
 ```
 
-## Input Box
+- A radio option opens the section while it is selected.
+- Checkbox options open it while any of them is ticked.
+- Sections may be nested.
+- Inputs in a closed section are neither checked nor included in the output.
 
-`%% InputSL(name)` will be recognised as a single-line input box with the
-given `name`, and `%% InputML(name)` will be recognised as a multi-line input
-box with the given `name`. The input box will be displayed on the `Survey
-Details` page.
+## Buttons
 
-For example, the following snippet from the markdown file:
+### Button
 
-```markdown
-Your name:
-%% InputSL(Name)
-Your feedback:
-%% InputML(Feedback)
+A button that checks the answers and then saves, sends or hands them over.
+
+```text
+%% Button([label], [type], [target])
 ```
 
-## Description Box
+To require answers, use the block form and list the required names, one per
+line:
 
-`%% Description-Begin` and `%% Description-End` will be recognised as the
-beginning and end of the description box. The content between these tags will
-be displayed on the `Survey Details` page.
+```text
+%% Button-Begin([label], [type], [target])
+- name
+- name
+%% Button-End
+```
 
-For example, the following snippet from the markdown file:
+| Parameter | Default | Meaning                                |
+|-----------|---------|----------------------------------------|
+| `label`   | `Save`  | Text on the button                     |
+| `type`    | `save`  | `save`, `submit` or `callback`         |
+| `target`  | None    | File name for `save`; URL for `submit` |
+
+| Type       | Action                             | Without `target`         |
+|------------|------------------------------------|--------------------------|
+| `save`     | Saves the answers as a JSON file   | File named after `title` |
+| `submit`   | POSTs the answers to a URL as JSON | Uses `submitUrl`         |
+| `callback` | Passes the answers to `onSubmit`   | —                        |
 
 ```markdown
+%% Button(Save)
+
+%% Button-Begin(Send, submit, https://example.org/api/responses)
+- full_name
+- smoker
+- per_day
+%% Button-End
+```
+
+Required inputs show *(Required)*. If one is unanswered when the button is
+pressed, it shows *This field is required.* and nothing happens. A required
+input in a closed hidden section is not checked, so `per_day` above is
+required only from smokers. A listed name that matches no input is reported
+under the button.
+
+## Layout
+
+### Description
+
+Markdown inside a grey box. Commands inside are shown as text, not run.
+
+```text
 %% Description-Begin
-
-Over the **last 2 weeks**, how often have you been bothered by the following
-problems? Tap your answers.
-
+markdown
 %% Description-End
 ```
 
-## Calendar
-
-`%% Calendar(name)` will be recognised as a calendar with the name `name` and
-will be displayed on the `Survey Details` page.
-
-For example, the following snippet from the markdown file:
-
 ```markdown
-%% Calendar(Date)
+%% Description-Begin
+Over the **last 2 weeks**, how often have you been bothered by the
+following problems?
+%% Description-End
 ```
 
-## Dropdown
+### Headings
 
-`%% Dropdown(name)` will be recognised as a dropdown with the name `name` and
-will be displayed on the `Survey Details` page. The content of the dropdown
-needs to be defined in the subsequent sections of the markdown file as a list.
+Plain text in a heading size from `H1` (largest) to `H6`.
 
-For example, the following snippet from the markdown file:
-
-```markdown
-
-%% Dropdown(Dropdown1)
-- Option 1
-- Option 2
-- Option 3
+```text
+%% H1(text, [align])
 ```
 
-## Font Size
-
-`%% H1-Begin` and `%% H1-End` will be recognised as the beginning and end of
-the H1 font size. The content between these tags will be displayed in H1 font
-size on the `Survey Details` page. Similarly, H2 to H6 font sizes are also
-supported here.
-
-For example, the following snippet from the markdown file:
+| Parameter | Default | Meaning                                 |
+|-----------|---------|-----------------------------------------|
+| `text`    | —       | The heading; quote it if it has a comma |
+| `align`   | `left`  | `left`, `right`, `center` or `justify`  |
 
 ```markdown
-%% H1-Begin
-Text in H1 font size
-%% H1-End
+%% H2(About You)
+%% H3(Part 1, center)
+%% H6("Hancock Library, ANU", right)
+%% H1(😭 ☹️ 🙂 😄, justify)
 ```
 
-## Text Alignment
+`justify` spreads words, or characters if there are no spaces, across the
+full width: the last line makes a scale to put above a slider.
 
-`%% AlignRight-Begin` and `%% AlignRight-End` will be recognised as the
-beginning and end of the right-aligned text. The content between these tags
-will be displayed as right-aligned text on the `Survey Details` page. Similarly,
-left-aligned, center-aligned and justified text alignments are also supported
-here. The syntax for these are `%% AlignLeft-Begin`, `%% AlignCenter-Begin`, and
-`%% AlignJust-Begin` respectively.
+### Align
 
-For example, the following snippet from the markdown file:
+Plain text, aligned.
+
+```text
+%% Align(text, align)
+```
+
+| Parameter | Default | Meaning                                |
+|-----------|---------|----------------------------------------|
+| `text`    | —       | The text; quote it if it has a comma   |
+| `align`   | —       | `left`, `right`, `center` or `justify` |
 
 ```markdown
-%% AlignRight-Begin
-Text aligned to the right
-%% AlignRight-End
+%% Align(Thank you for taking part., right)
+%% Align(12345, justify)
 ```
 
-## Adjust Font Size and Text Alignment at the Same Time
+### EmptyLine
 
-`%% H1Right-Begin` and `%% H1Right-End` will be recognised as the beginning and
-end of the H1 font size and right-aligned text. The content between these tags
-will be displayed in H1 font size and right-aligned on the `Survey Details`
-page. Similarly, H2 to H6 font sizes and left/right/center/justify-aligned text
-are also supported here. The syntax for these are `% H1Left-Begin`,
-`%% H1Center-Begin`, and `%% H1Just-Begin` respectively.
-
-For example, the following snippet from the markdown file:
-
-```markdown
-%% H1Right-Begin
-Text in H1 font size and right-aligned
-%% H1Right-End
-```
-
-## Image
-
-`%% Image(filename.jpg)` will be recognised as an image with the given
-filename in `assets/media` folder. The image will be displayed on the `Survey
-Details` page.
-
-For example, the following snippet from the markdown file:
-
-```markdown
-%% Image(image.jpg)
-```
-
-## Video
-
-`%% Video(filename.mp4)` will be recognised as a video with the given
-filename in `assets/media` folder. The video will be displayed on the `Survey
-Details` page.
-
-For example, the following snippet from the markdown file:
-
-```markdown
-%% Video(video.mp4)
-```
-
-## Audio
-
-`%% Audio(filename.mp3)` will be recognised as an audio file with the given
-filename in `assets/media` folder. The audio file will be displayed on the
-`Survey Details` page.
-
-For example, the following snippet from the markdown file:
-
-```markdown
-%% Audio(audio.mp3)
-```
-
-## Countdown Timer
-
-`%% Timer(time)` will be recognised as a countdown timer with the given
-`time` in the format of 1h0m0s. The countdown timer will be displayed on the
-`Survey Details` page.
-
-For example, the following snippet from the markdown file:
-
-```markdown
-%% Timer(1h0m0s)
-```
-
-## Empty Line
-
-`%% EmptyLine` will be recognised as an empty line. An empty line will be
-displayed on the `Survey Details` page.
-
-For example, the following snippet from the markdown file:
+A line of vertical space. No parameters.
 
 ```markdown
 %% EmptyLine
 ```
 
-## Pagination
+### PageBreak
 
-`%% PageBreak` will be recognised as a page break. The content after the
-`PageBreak` tag will be displayed on the next page.
-
-For example, the following snippet from the markdown file:
+Starts a new page. *Previous*, *Next* and page-number buttons appear when
+there is more than one page; answers are kept when moving between pages.
 
 ```markdown
+%% InputSL(full_name)
+
 %% PageBreak
+
+%% Slider(mood, 0, 10)
 ```
+
+### Menu
+
+A menu of surveys kept in the same file. Each item opens the `## Title`
+section with the same title, up to the next `##` heading. A page with a menu
+shows only the content up to the menu.
+
+```text
+%% Menu-Begin
+- Title
+- Title
+%% Menu-End
+```
+
+```markdown
+%% Menu-Begin
+- Wellbeing Check
+- Sleep Diary
+%% Menu-End
+
+## Wellbeing Check
+
+%% Slider(mood, 0, 10)
+
+## Sleep Diary
+
+%% Slider(hours_asleep, max=12, step=0.5)
+```
+
+Opening a section is up to your app; see
+[Using the Widget](#using-the-widget).
+
+## Media
+
+Media files are read from `assets/markdown/media` unless set otherwise (see
+[Loading from Files](#loading-from-files)). List the folder under
+`flutter: assets:` in your `pubspec.yaml`. Video uses `media_kit` and audio
+uses `audioplayers`; on Linux, install the system libraries listed in
+[Quick Start](#quick-start).
+
+### Image
+
+```text
+%% Image(file, [width], [height])
+```
+
+| Parameter | Default | Meaning                  |
+|-----------|---------|--------------------------|
+| `file`    | —       | File in the media folder |
+| `width`   | None    | Width in logical pixels  |
+| `height`  | None    | Height in logical pixels |
+
+The image is never wider than the content and keeps its aspect ratio.
+
+```markdown
+%% Image(clinic.jpg)
+%% Image(clinic.jpg, width=400)
+```
+
+### Video
+
+A video player with play, pause and seek controls.
+
+```text
+%% Video(file)
+```
+
+```markdown
+%% Video(instructions.mp4)
+```
+
+### Audio
+
+An audio player with play, pause, stop and seek controls.
+
+```text
+%% Audio(file)
+```
+
+```markdown
+%% Audio(question.mp3)
+```
+
+### Timer
+
+A countdown timer with *Start*, *Pause* and *Reset* buttons.
+
+```text
+%% Timer(time)
+```
+
+| Parameter | Default | Meaning                                          |
+|-----------|---------|--------------------------------------------------|
+| `time`    | —       | `1h30m0s`, `45m`, `30s`, or seconds such as `90` |
+
+```markdown
+%% Timer(2m)
+```
+
+## Output
+
+Buttons produce one JSON object: the answers of all inputs that are answered
+and not in a closed hidden section, keyed by name, in document order.
+
+```json
+{
+  "full_name": "Alex Lee",
+  "last_visit": "2026-11-30",
+  "travel": "Bike",
+  "mood": 7.0,
+  "smoker": "yes",
+  "per_day": 5.0,
+  "exercise": ["run", "gym"]
+}
+```
+
+## Using the Widget
+
+### Widget Parameters
+
+| Parameter            | Purpose                                          |
+|----------------------|--------------------------------------------------|
+| `content`            | The markdown to show                             |
+| `title`              | Survey title; also the default saved file name   |
+| `submitUrl`          | URL for `submit` buttons without a `target`      |
+| `onSubmit`           | Receives the answers from `callback` buttons     |
+| `onMenuItemSelected` | Called with the title and content of a menu item |
+
+### Opening Menu Items
+
+```dart
+MarkdownWidgetBuilder(
+  content: markdown,
+  title: 'Surveys',
+  onMenuItemSelected: (title, content) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SingleChildScrollView(
+            child: MarkdownWidgetBuilder(content: content, title: title),
+          ),
+        ),
+      ),
+    );
+  },
+)
+```
+
+### Loading from Files
+
+Surveys and media can be read from a folder on disk instead of the app's
+assets, so they can change without rebuilding the app. Give the paths in
+`assets/markdown/md_config.json`:
+
+```json
+{
+  "markdown": { "path": "surveys/wellbeing.md" },
+  "media": { "path": "surveys/media" }
+}
+```
+
+Relative paths start from the folder that holds the app (on mobile, the
+app's documents folder). Empty paths or missing files fall back to
+`assets/markdown/surveys.md` and `assets/markdown/media`.
+
+```dart
+final config = await loadConfigFromAssets();
+await loadMediaFiles(config.media.path);
+final markdown = await loadMarkdownContent(config.markdown.path);
+```
+
+Except on the web, `watchFileChanges` reloads the survey whenever its file
+is saved. The [example app](example/lib/main.dart) puts this together; its
+[README](example/README.md) covers the configuration in detail.
+
+### Testing Submissions
+
+The example folder has a small server that prints what it receives. It needs
+Python with `flask` and `flask_cors`:
+
+```bash
+cd example
+make server
+```
+
+It accepts POST requests at `http://127.0.0.1:8081/receive-json`.
+
+## Upgrading from 0.0.13
+
+Version 0.0.14 reads commands with a new parser. Most inputs work as they
+are, but headings, aligned text, dropdowns and some other old forms must be
+rewritten. These now show an [error box](#errors) where they are written,
+instead of being guessed at or silently dropped, so open each page of an old
+survey and fix any red boxes.
+
+<!-- markdownlint-disable MD013 -->
+
+### No Longer Supported
+
+| Feature                          | Before 0.0.14                               | From 0.0.14                                                |
+|----------------------------------|---------------------------------------------|------------------------------------------------------------|
+| Command names in any letter case | `%% inputsl(name)`                          | `%% InputSL(name)`                                         |
+| Spaces or symbols in input names | `%% InputSL(Your Name)`                     | `%% InputSL(your_name, label=Your Name)`                   |
+| Spaces or symbols in hidden ids  | `%% Hidden-Begin(Hidden 1)`                 | `%% Hidden-Begin(hidden_1)`                                |
+| Button types as numbers          | `%% Button(Save, 0)`                        | `%% Button(Save, save)`                                    |
+|                                  | `%% Button(Send, 1, https://…)`             | `%% Button(Send, submit, https://…)`                       |
+|                                  | `%% Button(Done, 2)`                        | `%% Button(Done, callback)`                                |
+| Unknown button types             | `%% Button(Go, sav)` saved the file         | Error box: unknown button type                             |
+| Times that cannot be read        | `%% Timer(soon)` counted 0 seconds          | Error box: invalid time                                    |
+| `AlignJust` and `H1Just`         | In the old README, but never worked         | `%% Align(text, justify)`                                  |
+| Headings as blocks               | `%% H2-Begin About You %% H2-End`           | `%% H2(About You)`                                         |
+| Alignment in the command name    | `%% H3Center-Begin Part 1 %% H3-End`        | `%% H3(Part 1, center)`                                    |
+|                                  | `%% AlignRight-Begin Bye %% AlignRight-End` | `%% Align(Bye, right)`                                     |
+| Dropdown options below the line  | `%% Dropdown(travel)` + `- Walk`            | `%% Dropdown-Begin(travel)` + `- Walk` + `%% Dropdown-End` |
+
+The rules for names and ids are in [Names and Ids](#names-and-ids).
+
+### Changed Behaviour
+
+| Area                               | Before 0.0.14                                       | From 0.0.14                                     |
+|------------------------------------|-----------------------------------------------------|-------------------------------------------------|
+| Mistyped or incomplete command     | Shown as plain text, or dropped without a word      | Error box with the source and the reason        |
+| Label of a text box                | The input's name                                    | The `label` parameter; no label if omitted      |
+| Parameters                         | By position only                                    | By position or name (`max=10`), in any order    |
+| Slider parameters                  | All five values, in order, none negative            | Only `name`; the rest have defaults             |
+| Radio and checkbox labels          | Required, in `"..."`                                | Optional; quotes only when needed               |
+| Escapes                            | `\(`, `\)` and `\"` in radio and checkbox labels    | The full set, in every value                    |
+| Required slider                    | Always counted as answered                          | Must be moved first                             |
+| Unanswered inputs in the output    | Untouched sliders and empty checkbox lists included | Left out                                        |
+| Order of the output                | Grouped by input type                               | Document order                                  |
+| `save` button with a target        | Target ignored; file named after `title`            | Target is the suggested file name               |
+| `submit` button without a target   | Posted to `survey.json`, which failed               | Uses `submitUrl`, or explains that none is set  |
+| `callback` button without handler  | The app crashed                                     | Explains that `onSubmit` is not set             |
+| Hidden section inside another      | Not supported                                       | Supported                                       |
+| Required list naming no input      | Ignored                                             | Warning under the button                        |
+| `onSubmit` parameter type          | `Function?`                                         | `void Function(Map<String, dynamic>)?`          |
+| SDK                                | Dart 3.4.3 or later                                 | Dart 3.13 and Flutter 3.47, with `material_ui`  |
+
+<!-- markdownlint-enable MD013 -->
+
+### Upgrade Checklist
+
+1. Write every command name in the case shown in the
+   [Command Index](#command-index).
+2. Replace spaces and symbols in input names and hidden ids with `_`, and
+   change the matching `hidden=` values and required lists. Give text
+   boxes a `label` if they should show text.
+3. Replace button types `0`, `1` and `2` with `save`, `submit` and
+   `callback`.
+4. Rewrite headings and aligned text as one-line commands, e.g.
+   `%% H3(Part 1, center)`; quote any text that contains a comma. Close
+   each dropdown's options with `%% Dropdown-End`, and change its first
+   line to `%% Dropdown-Begin(...)`.
+5. Mark required sliders clearly, as people must now move them.
+6. Update any code that reads the output: unanswered inputs are left out,
+   and keys follow the names you chose in step 2.
+
+## Extending the Package
+
+The code under `lib/src` is organised by role:
+
+| Folder      | Contents                                              |
+|-------------|-------------------------------------------------------|
+| `parser/`   | Finds commands, binds their arguments, builds pages   |
+| `commands/` | One `CommandDefinition` per command, and the registry |
+| `model/`    | Survey state, configuration and value types           |
+| `widgets/`  | Flutter widgets                                       |
+| `utils/`    | File access, media lookup and saving answers          |
+
+To add a command, write a `CommandDefinition` with its parameters and a
+`render` function, and add it to `commands/registry.dart`. The parser,
+argument checks and error boxes need no change. A new kind of input also
+needs an `InputType`. The tests in `test/` show how to check a command.
+
+Use `CommandDefinition.block` only when the command wraps several lines of
+content or a list; anything that fits in its arguments is a one-line
+command. The registry then explains a command written in the wrong form,
+such as `%% H2-Begin` or a `%% Dropdown` without `-Begin`.

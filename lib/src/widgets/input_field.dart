@@ -29,30 +29,34 @@
 /// Authors: Tony Chen
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor;
 
+/// A single-line or multi-line text box labelled with its name.
+
 class InputField extends StatefulWidget {
-  final String name;
+  /// Text shown inside the field's border, if any.
+
+  final String? label;
   final String? initialValue;
   final bool isMultiLine;
   final ValueChanged<String> onChanged;
 
   const InputField({
     super.key,
-    required this.name,
+    this.label,
     this.initialValue,
     this.isMultiLine = false,
     required this.onChanged,
   });
 
   @override
-  InputFieldState createState() => InputFieldState();
+  State<InputField> createState() => _InputFieldState();
 }
 
-class InputFieldState extends State<InputField> {
+class _InputFieldState extends State<InputField> {
   late TextEditingController _controller;
 
   @override
@@ -79,10 +83,6 @@ class InputFieldState extends State<InputField> {
     super.dispose();
   }
 
-  void setValidationError(bool value) {
-    setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -95,7 +95,7 @@ class InputFieldState extends State<InputField> {
             maxLines: widget.isMultiLine ? null : 1,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              labelText: widget.name,
+              labelText: widget.label,
             ),
           ),
         ),

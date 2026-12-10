@@ -31,10 +31,13 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
     show contentWidthFactor, screenWidth;
+
+/// A grid of cards, one per menu item. Tapping a card opens the `## Title`
+/// section of the document with the same title.
 
 class MenuWidget extends StatelessWidget {
   final String menuContent;
@@ -111,11 +114,14 @@ class MenuWidget extends StatelessWidget {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: menuItems.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3, // Buttons per row.
+          // As many columns as fit, so titles stay readable on narrow
+          // screens.
+
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 280,
+            mainAxisExtent: 64,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
-            childAspectRatio: 4, // Ratio of button (width / height).
           ),
           itemBuilder: (context, index) {
             final title = menuItems[index];

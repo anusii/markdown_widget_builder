@@ -4,7 +4,8 @@ publish_to: 'none'
 version: 0.0.5
 
 environment:
-  sdk: '>=3.4.3 <4.0.0'
+  sdk: '>=3.13.0 <4.0.0'
+  flutter: '>=3.47.0'
 
 dependencies:
   flutter:
@@ -12,6 +13,7 @@ dependencies:
 
   markdown_widget_builder: # ^0.0.4
     path: ../
+  material_ui: ^1.11.0
 
 dev_dependencies:
    # The "flutter_lints" package below contains a set of recommended lints to
@@ -21,6 +23,8 @@ dev_dependencies:
   # rules and activating additional ones.
 
   flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
 
 #dependency_overrides:
 #  flutter_secure_storage_linux: ^2.0.1

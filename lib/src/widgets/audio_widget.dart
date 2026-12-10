@@ -30,19 +30,18 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor, mediaPath;
-import 'package:markdown_widget_builder/src/utils/platform_io.dart'
-    if (dart.library.html) 'package:markdown_widget_builder/src/utils/platform_web.dart'
-    as platform_utils;
+    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/utils/media_file.dart';
+
+/// An audio player for a file in the media folder, with a position slider
+/// and play, pause and stop buttons.
 
 class AudioWidget extends StatefulWidget {
   final String filename;
@@ -54,128 +53,91 @@ class AudioWidget extends StatefulWidget {
 }
 
 class _AudioWidgetState extends State<AudioWidget> {
-  late AudioPlayer _player;
-  String? _sourcePath;
+  final AudioPlayer _player = AudioPlayer();
+  final List<StreamSubscription<Object?>> _subscriptions = [];
 
-  Duration? _duration;
+  Source? _source;
+  bool _failed = false;
+
+  Duration _duration = Duration.zero;
   Duration _position = Duration.zero;
   PlayerState? _playerState;
-
-  bool _failedToLoad = false;
-  bool _initialized = false;
-
-  late StreamSubscription<Duration> _durationSubscription;
-  late StreamSubscription<Duration> _positionSubscription;
-  late StreamSubscription<PlayerState> _playerStateSubscription;
 
   @override
   void initState() {
     super.initState();
-    _player = AudioPlayer();
-    _initAudioPlayer();
+    _openAudio();
   }
 
   @override
   void dispose() {
-    _durationSubscription.cancel();
-    _positionSubscription.cancel();
-    _playerStateSubscription.cancel();
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
     _player.dispose();
     super.dispose();
   }
 
-  /// Loads the audio file either from a local path or from assets,
-  /// then initialises the player.
-
-  Future<void> _initAudioPlayer() async {
-    final rawLocalPath = '$mediaPath/${widget.filename}';
-
-    final isAssetLike = rawLocalPath.startsWith('assets/') ||
-        rawLocalPath.startsWith('assets\\');
-
-    Source audioSource;
-
+  Future<void> _openAudio() async {
     try {
-      if (kIsWeb) {
-        // On web, AssetSource expects a path relative to the assets/ directory,
-        // without the 'assets/' prefix.
+      // On the web, AssetSource takes a path relative to the assets folder.
 
-        String assetPath = rawLocalPath;
-        if (assetPath.startsWith('assets/')) {
-          assetPath = assetPath.substring(7); // Remove 'assets/' prefix.
-        } else if (assetPath.startsWith('assets\\')) {
-          assetPath = assetPath.substring(7); // Remove 'assets\\' prefix.
-        }
-        audioSource = AssetSource(assetPath);
-        _sourcePath = assetPath;
-      } else {
-        // On non-web platforms, check if file exists locally.
+      final Source source = kIsWeb
+          ? AssetSource(_relativeToAssets(mediaFilePath(widget.filename)))
+          : DeviceFileSource(await localMediaFile(widget.filename));
+      await _player.setSource(source);
+      if (!mounted) return;
 
-        final isFileExists = await platform_utils.fileExists(rawLocalPath);
-
-        if (isFileExists && !isAssetLike) {
-          final sourcePath = rawLocalPath.startsWith('file://')
-              ? Uri.parse(rawLocalPath).toFilePath()
-              : rawLocalPath;
-          _sourcePath = sourcePath;
-          audioSource = DeviceFileSource(_sourcePath!);
-        } else {
-          final ByteData data = await rootBundle.load(rawLocalPath);
-          final Uint8List bytes = data.buffer.asUint8List();
-
-          final tempPath = await platform_utils.writeBytesToTempFile(
-            widget.filename,
-            bytes,
-          );
-
-          _sourcePath = tempPath;
-          audioSource = DeviceFileSource(_sourcePath!);
-        }
-      }
+      _subscriptions.addAll([
+        _player.onDurationChanged.listen((d) => _set(() => _duration = d)),
+        _player.onPositionChanged.listen((p) => _set(() => _position = p)),
+        _player.onPlayerStateChanged.listen(
+          (s) => _set(() => _playerState = s),
+        ),
+      ]);
+      _set(() => _source = source);
     } catch (e) {
-      _failedToLoad = true;
-      setState(() {});
-      return;
+      debugPrint('Cannot open audio ${widget.filename}: $e');
+      _set(() => _failed = true);
     }
+  }
 
-    try {
-      await _player.setSource(audioSource);
-    } catch (e) {
-      _failedToLoad = true;
-      setState(() {});
-      return;
+  static String _relativeToAssets(String path) =>
+      path.startsWith('assets/') ? path.substring('assets/'.length) : path;
+
+  void _set(VoidCallback change) {
+    if (mounted) setState(change);
+  }
+
+  /// Pauses while playing, resumes while paused, and otherwise plays from
+  /// the start.
+
+  Future<void> _togglePlay(Source source) async {
+    switch (_playerState) {
+      case PlayerState.playing:
+        await _player.pause();
+      case PlayerState.paused:
+        await _player.resume();
+      default:
+        await _player.play(source);
     }
+  }
 
-    _durationSubscription = _player.onDurationChanged.listen((d) {
-      if (mounted) setState(() => _duration = d);
-    });
-
-    _positionSubscription = _player.onPositionChanged.listen((p) {
-      if (mounted) setState(() => _position = p);
-    });
-
-    _playerStateSubscription = _player.onPlayerStateChanged.listen((s) {
-      if (mounted) setState(() => _playerState = s);
-    });
-
-    setState(() {
-      _initialized = true;
-    });
+  Future<void> _stop() async {
+    await _player.stop();
+    _set(() => _position = Duration.zero);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_failedToLoad) {
-      return const Center(child: Text('Audio not found'));
-    }
-    if (!_initialized) {
+    if (_failed) return const Center(child: Text('Audio not found'));
+
+    final source = _source;
+    if (source == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final isPlaying = _playerState == PlayerState.playing;
-    final isPaused = _playerState == PlayerState.paused;
-
-    final totalMs = _duration?.inMilliseconds ?? 0;
+    final totalMs = _duration.inMilliseconds;
     final currentMs = _position.inMilliseconds.clamp(0, totalMs);
 
     return Center(
@@ -186,49 +148,24 @@ class _AudioWidgetState extends State<AudioWidget> {
           children: [
             Slider(
               value: currentMs.toDouble(),
-              min: 0.0,
               max: totalMs > 0 ? totalMs.toDouble() : 1.0,
-              onChanged: (double value) {
-                if (totalMs > 0) {
-                  final newPosition = Duration(milliseconds: value.toInt());
-                  _player.seek(newPosition);
-                }
-              },
+              onChanged: totalMs > 0
+                  ? (value) =>
+                        _player.seek(Duration(milliseconds: value.toInt()))
+                  : null,
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-                  onPressed: () async {
-                    if (isPlaying) {
-                      await _player.pause();
-                    } else {
-                      if (isPaused) {
-                        await _player.resume();
-                      } else {
-                        // If stopped, completed, or never started,
-                        // play from the start.
-
-                        if (_sourcePath != null) {
-                          final source = kIsWeb
-                              ? AssetSource(_sourcePath!)
-                              : DeviceFileSource(_sourcePath!);
-                          await _player.play(source);
-                        }
-                      }
-                    }
-                  },
+                  icon: Icon(
+                    _playerState == PlayerState.playing
+                        ? Icons.pause
+                        : Icons.play_arrow,
+                  ),
+                  onPressed: () => _togglePlay(source),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.stop),
-                  onPressed: () async {
-                    await _player.stop();
-                    setState(() {
-                      _position = Duration.zero;
-                    });
-                  },
-                ),
+                IconButton(icon: const Icon(Icons.stop), onPressed: _stop),
               ],
             ),
           ],

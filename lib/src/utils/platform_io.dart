@@ -31,6 +31,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart'
     show getTemporaryDirectory, getApplicationDocumentsDirectory;
 
@@ -44,13 +45,21 @@ Future<bool> fileExists(String path) async {
 
 /// Writes bytes to a temporary file and returns the path.
 /// Throws on web platform.
+///
+/// The temporary directory may not exist yet (for example in a sandboxed
+/// macOS app), so it is created first. A copy of the same size written
+/// earlier is reused.
 
 Future<String> writeBytesToTempFile(String filename, Uint8List bytes) async {
   final tempDir = await getTemporaryDirectory();
-  final fileNameOnly = filename.split('/').last;
-  final tempPath = '${tempDir.path}/$fileNameOnly';
-  final tempFile = File(tempPath);
-  await tempFile.writeAsBytes(bytes);
+  final folder = Directory(p.join(tempDir.path, 'markdown_widget_builder'));
+  await folder.create(recursive: true);
+
+  final tempFile = File(p.join(folder.path, p.basename(filename)));
+  if (await tempFile.exists() && await tempFile.length() == bytes.length) {
+    return tempFile.path;
+  }
+  await tempFile.writeAsBytes(bytes, flush: true);
   return tempFile.path;
 }
 

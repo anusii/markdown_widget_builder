@@ -54,9 +54,7 @@ class PathType {
   PathType({required this.path});
 
   factory PathType.fromJson(Map<String, dynamic> json) {
-    return PathType(
-      path: json['path'] as String,
-    );
+    return PathType(path: json['path'] as String);
   }
 }
 
@@ -149,7 +147,7 @@ Future<String> interpretPath(String rawPath) async {
 
 Future<Config> loadConfigFromAssets({
   String configAssetPath = defaultConfigFile,
-  Function(String)? onError,
+  void Function(String message)? onError,
   Map<String, dynamic>? configMapFromApi,
 }) async {
   try {
@@ -160,8 +158,6 @@ Future<Config> loadConfigFromAssets({
     if (configMapFromApi != null && configMapFromApi.isNotEmpty) {
       return Config.fromJson(configMapFromApi);
     }
-
-    // onError?.call('Error loading $configAssetPath: $e');
 
     // Construct a Config with default paths when an error occurs.
 
@@ -177,7 +173,7 @@ Future<Config> loadConfigFromAssets({
 
 Future<void> loadMediaFiles(
   String rawMediaPath, {
-  Function(String)? onError,
+  void Function(String message)? onError,
 }) async {
   if (kIsWeb) {
     // On web, always use asset path as there is no local file system access.
@@ -189,10 +185,6 @@ Future<void> loadMediaFiles(
   if (rawMediaPath.trim().isEmpty) {
     // If the path is empty, fallback to assets.
 
-    // onError?.call(
-    //     'Media path is empty, fallback to $mdPath from assets.'
-    // );
-
     setMarkdownMediaPath(mediaPath);
     return;
   }
@@ -203,8 +195,10 @@ Future<void> loadMediaFiles(
   if (!dirExists) {
     // If the media directory does not exist, fallback to the default.
 
-    onError?.call('Media directory not found: $interpretedMediaPath. '
-        'Fallback to default: $mediaPath');
+    onError?.call(
+      'Media directory not found: $interpretedMediaPath. '
+      'Fallback to default: $mediaPath',
+    );
     setMarkdownMediaPath(mediaPath);
   } else {
     // Otherwise, use this local path.
@@ -217,7 +211,7 @@ Future<void> loadMediaFiles(
 
 Future<String> loadMarkdownContent(
   String rawPath, {
-  Function(String)? onError,
+  void Function(String message)? onError,
 }) async {
   if (kIsWeb) {
     // On web, always load from assets.
@@ -239,10 +233,6 @@ Future<String> loadMarkdownContent(
 
   if (rawPath.trim().isEmpty) {
     // If the path is empty, fallback to assets.
-
-    // onError?.call(
-    //     'Markdown path is empty, fallback to $mdPath from assets.'
-    // );
     return rootBundle.loadString(mdPath);
   }
   final interpretedPath = await interpretPath(rawPath);
@@ -251,8 +241,10 @@ Future<String> loadMarkdownContent(
   if (!fileExists) {
     // If the file does not exist, fallback to assets.
 
-    onError?.call('Markdown file not found at $interpretedPath. '
-        'Fallback to $mdPath from assets.');
+    onError?.call(
+      'Markdown file not found at $interpretedPath. '
+      'Fallback to $mdPath from assets.',
+    );
     try {
       return await rootBundle.loadString(mdPath);
     } catch (e) {
@@ -263,6 +255,11 @@ Future<String> loadMarkdownContent(
     return platform_utils.readFileAsString(interpretedPath);
   }
 }
+
+/// The value of `FileSystemEvent.modify`, which cannot be imported here
+/// because this file also compiles for the web.
+
+const int _fileModified = 2;
 
 /// File watcher. Returns a subscription object that the caller can cancel at
 /// an appropriate time.
@@ -288,9 +285,7 @@ StreamSubscription<dynamic>? watchFileChanges(
   return watchStream.listen((event) async {
     // On non-web platforms, event is FileSystemEvent.
 
-    if (event.type == 2 && event.path == filePath) {
-      // type 2 is FileSystemEvent.modify
-
+    if (event.type == _fileModified && event.path == filePath) {
       final fileExists = await platform_utils.fileExists(filePath);
       if (fileExists) {
         final updated = await platform_utils.readFileAsString(filePath);

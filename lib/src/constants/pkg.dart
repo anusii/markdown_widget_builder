@@ -30,10 +30,10 @@
 
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-const String applicationName = 'Markdown Widgets Builder';
-const String applicationVersion = '0.0.5';
+const String applicationName = 'Markdown Widget Builder';
+const String applicationVersion = '0.0.14';
 const String applicationRepo =
     'https://github.com/anusii/markdown_widget_builder';
 const String siiUrl = 'https://sii.anu.edu.au';
@@ -64,9 +64,7 @@ void setMdPath(String newMdPath) {
 }
 
 double screenWidth(BuildContext context) => MediaQuery.of(context).size.width;
-double screenHeight(BuildContext context) => MediaQuery.of(context).size.height;
 
 // Formatting constants used in the survey page.
 
 const double contentWidthFactor = 0.6;
-const double endingLines = 2;
