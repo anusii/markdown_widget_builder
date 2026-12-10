@@ -33,8 +33,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor, screenWidth;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A countdown timer with Start, Pause and Reset buttons.
 
@@ -119,7 +118,7 @@ class _TimerWidgetState extends State<TimerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final gridWidth = screenWidth(context) * contentWidthFactor;
+    final gridWidth = contentWidthOf(context);
 
     return Center(
       child: Container(

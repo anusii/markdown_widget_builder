@@ -31,8 +31,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A read-only text box showing a date, with a button that opens a date
 /// picker.
@@ -131,7 +130,7 @@ class _CalendarFieldState extends State<CalendarField> {
   Widget build(BuildContext context) {
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: TextFormField(

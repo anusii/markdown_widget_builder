@@ -12,6 +12,8 @@ Its menu lists six surveys, each showing part of the package:
 | Text           | Markdown, description boxes, headings, alignment, page   |
 |                | breaks, text inputs and a `callback` button              |
 | Media          | Video, audio, images and a countdown timer               |
+| Layout         | Widgets side by side in rows, cell widths in percent or  |
+|                | pixels, and spacers                                      |
 | New Syntax     | Named and omitted parameters, labels, quotes, escapes    |
 |                | and follow-up questions inside follow-up questions       |
 | Retired Syntax | Forms that worked before 0.0.14, each shown as an error  |

@@ -3,6 +3,7 @@
 - Sliders
 - Text
 - Media
+- Layout
 - New Syntax
 - Retired Syntax
 %% Menu-End
@@ -267,7 +268,7 @@ timer. They can add context to questions or give instructions.
 
 %% EmptyLine
 
-%% Video(sample_video.mp4)
+%% Video("sample_video.mp4")
 
 %% H6("📍The Birch Building, ANU. Filmed by @tonypioneer.", right)
 
@@ -276,7 +277,7 @@ timer. They can add context to questions or give instructions.
 2. A sample audio clip. It could be a voice message, background music or a
    recording related to the survey.
 
-%% Audio(sample_audio.mp3)
+%% Audio("sample_audio.mp3")
 
 %% EmptyLine
 
@@ -288,19 +289,19 @@ timer. They can add context to questions or give instructions.
 
 %% Align(Original, center)
 
-%% Image(sample_image.jpg)
+%% Image("sample_image.jpg")
 
 %% H6("📍Hancock Library, ANU. Photo by @tonypioneer.", right)
 
 %% Align(Resized (400 x 300), center)
 
-%% Image(sample_image.jpg, 400, 300)
+%% Image("sample_image.jpg", 400, 300)
 
 %% EmptyLine
 
 %% Align(Resized (133 x 100), center)
 
-%% Image(sample_image.jpg, width=133, height=100)
+%% Image("sample_image.jpg", width=133, height=100)
 
 %% EmptyLine
 
@@ -309,6 +310,79 @@ timer. They can add context to questions or give instructions.
 %% Timer(1m30s)
 
 %% EmptyLine
+
+## Layout
+
+%% Description-Begin
+This survey shows how to put several widgets **side by side** with rows,
+set the width of each part of a row with cells, and add blank space with
+spacers.
+%% Description-End
+
+%% EmptyLine
+
+1. **Equal widths.** Each widget in a row takes an equal share of its width.
+
+%% Row-Begin
+%% InputSL(given_name, label=Given name)
+%% InputSL(family_name, label=Family name)
+%% Calendar(birth_date, label=Date of birth)
+%% Row-End
+
+%% EmptyLine
+
+2. **Set widths.** A cell sets its width as a percentage of the row, in
+   pixels, or `auto` for an equal share of what is left. Here the question
+   takes 30%, and the answer the rest.
+
+%% Row-Begin(align=center)
+%% Cell-Begin(30%)
+How many hours did you sleep last night?
+%% Cell-End
+%% Cell-Begin(auto)
+%% Slider(sleep_last_night, max=12, step=0.5)
+%% Cell-End
+%% Row-End
+
+%% EmptyLine
+
+3. **Several widgets in one cell.** A cell may hold any number of widgets,
+   one above the other, including another row.
+
+%% Row-Begin(gap=32)
+%% Cell-Begin(50%)
+%% H4(Before work)
+%% Radio(breakfast, yes, I had breakfast)
+%% Radio(breakfast, no, I skipped breakfast)
+%% Cell-End
+%% Cell-Begin(50%)
+%% H4(After work)
+%% Checkbox(evening, walk, A walk)
+%% Checkbox(evening, screen, Screen time)
+%% Checkbox(evening, read, Reading)
+%% Cell-End
+%% Row-End
+
+%% EmptyLine
+
+4. **Spacers.** In a row, a spacer is horizontal blank space: a fixed
+   width, or flexible to push the widgets on either side of it apart.
+
+%% Row-Begin
+%% Cell-Begin(200px)
+%% Button(Save, save, layout)
+%% Cell-End
+%% Spacer
+%% Cell-Begin(200px)
+%% Button(Show answers, callback)
+%% Cell-End
+%% Row-End
+
+Outside a row, a spacer is vertical space of any height.
+
+%% Spacer(48px)
+
+%% Align(48 pixels above this line, center)
 
 ## New Syntax
 
@@ -464,3 +538,11 @@ Now: \%% H3(Part 1, center)
 
 Now: \%% Dropdown-Begin(pet_kind), the options as "- option" lines, then
 \%% Dropdown-End
+
+%% EmptyLine
+
+8. File names of images, videos and audio go in quotes.
+
+%% Image(sample_image.jpg)
+
+Now: \%% Image("sample_image.jpg")

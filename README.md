@@ -122,9 +122,10 @@ content
 ```
 
 A command is a block only when it wraps several lines of content
-([`Description`](#description), [`Hidden`](#hidden)) or a list
-([`Dropdown`](#dropdown), [`Menu`](#menu), [`Button`](#button)). Everything
-else, including headings and aligned text, is a one-line command.
+([`Description`](#description), [`Hidden`](#hidden), [`Row`](#row),
+[`Cell`](#cell)) or a list ([`Dropdown`](#dropdown), [`Menu`](#menu),
+[`Button`](#button)). Everything else, including headings and aligned text,
+is a one-line command.
 
 Command names are case-sensitive: `InputSL` works, `inputSL` does not.
 
@@ -162,7 +163,7 @@ Positional values come first; named values may follow in any order.
 ```
 
 Optional parameters may be left out and take their default. To skip one by
-position, leave it empty: `%% Image(photo.jpg,,300)` sets only the height.
+position, leave it empty: `%% Image("photo.jpg",,300)` sets only the height.
 
 ### Text Values
 
@@ -172,7 +173,21 @@ lines; the line breaks become spaces, and a blank line ends the command.
 
 Put a value in quotes (`"..."` or `'...'`) when it contains a comma or an
 unbalanced bracket. A quote counts only as the first character of a value,
-so `Don't know` needs none.
+so `Don't know` needs none. File names are the exception: they always go in
+quotes (see [Media](#media)).
+
+Either kind of quote may be used for any value, and the two may be mixed in
+one command, but each value must open and close with the same kind. Inside
+one kind, the other needs no escape:
+
+```markdown
+%% Radio(smoker, 'daily', "Yes, every day")
+%% Radio(smoker, sometimes, "It's, um, complicated")
+%% Radio(smoker, no, 'No, never "really" smoked')
+```
+
+`"No, never'` is an error (*Missing closing "*), as the value opens with
+`"` but is never closed by one.
 
 | Escape | Gives      | Escape | Gives |
 |--------|------------|--------|-------|
@@ -198,6 +213,7 @@ the reason, where it was written:
 | `%% Slider(mood, 0, 10, 50)` | "value" must be between "min" and "max". |
 | `%% Hidden-Begin(a)` alone   | No matching "%% Hidden-End".             |
 | `%% H2-Begin Hi %% H2-End`   | "%% H2" is a one-line command.           |
+| `%% Image(clinic.jpg)`       | Put "file" in quotes: "clinic.jpg".      |
 
 ## Command Index
 
@@ -215,6 +231,9 @@ the reason, where it was written:
 | [`Description`](#description) | Markdown in a grey box                |
 | [`H1` to `H6`](#headings)     | Headings                              |
 | [`Align`](#align)             | Aligned text                          |
+| [`Row`](#row)                 | Widgets side by side                  |
+| [`Cell`](#cell)               | One part of a row, with its width     |
+| [`Spacer`](#spacer)           | Blank space, in a row or between rows |
 | [`EmptyLine`](#emptyline)     | Vertical space                        |
 | [`PageBreak`](#pagebreak)     | New page                              |
 | [`Menu`](#menu)               | Menu of several surveys               |
@@ -520,6 +539,112 @@ Plain text, aligned.
 %% Align(12345, justify)
 ```
 
+### Row
+
+Widgets side by side on one line.
+
+```text
+%% Row-Begin([gap], [align])
+content
+%% Row-End
+```
+
+| Parameter | Default | Meaning                                         |
+|-----------|---------|-------------------------------------------------|
+| `gap`     | `16`    | Space between items, in pixels: `16` or `16px`  |
+| `align`   | `top`   | Vertical alignment: `top`, `center` or `bottom` |
+
+Each widget in the row is one item, and the items share the row's width
+equally. Text between two commands is one item, however many lines it has.
+To set an item's width, or to put several widgets in one item, use a
+[`Cell`](#cell); to add blank space, use a [`Spacer`](#spacer).
+
+```markdown
+%% Row-Begin
+%% InputSL(given_name, label=Given name)
+%% InputSL(family_name, label=Family name)
+%% Calendar(birth_date, label=Date of birth)
+%% Row-End
+```
+
+- A row is as wide as the rest of the content. Widgets in a row fill their
+  item instead of taking their usual width.
+- Inputs in a row work as they do anywhere else: they may be required, may
+  open hidden sections, and are in the output in document order.
+- A hidden section in a row is one item, and takes no room while closed.
+- A row cannot contain a `PageBreak`.
+
+### Cell
+
+One item of a row, with its width. A cell must be directly inside a
+[`Row`](#row); widgets in it are placed one above the other.
+
+```text
+%% Cell-Begin([width])
+content
+%% Cell-End
+```
+
+| Parameter | Default | Meaning                                   |
+|-----------|---------|-------------------------------------------|
+| `width`   | `auto`  | A percentage, pixels or `auto`; see below |
+
+| Width   | Meaning                                                  |
+|---------|----------------------------------------------------------|
+| `50%`   | A percentage of the row's width, not counting the gaps   |
+| `200px` | A fixed width in pixels; `200` means the same            |
+| `auto`  | An equal share of the space the other items leave        |
+
+```markdown
+%% Row-Begin(align=center)
+%% Cell-Begin(30%)
+How many hours did you sleep last night?
+%% Cell-End
+%% Cell-Begin(auto)
+%% Slider(sleep_hours, max=12, step=0.5)
+%% Cell-End
+%% Row-End
+```
+
+The percentages in a row may add up to at most 100%. If the percentage
+and pixel widths are together wider than the row, for example on a narrow
+screen, they shrink in proportion so that the row fits, and `auto` items
+get no room. A cell may contain another row.
+
+### Spacer
+
+Blank space.
+
+```text
+%% Spacer([size])
+```
+
+| Parameter | Default   | Meaning                     |
+|-----------|-----------|-----------------------------|
+| `size`    | See below | Width in a row; else height |
+
+In a row, a spacer is horizontal: `size` is a width written as for a
+[`Cell`](#cell), and defaults to `auto`, so a spacer without a size pushes
+the items on either side of it apart. The row's `gap` still separates a
+spacer from its neighbours.
+
+Elsewhere, a spacer is vertical: `size` is a height in pixels, and defaults
+to one line, as for [`EmptyLine`](#emptyline).
+
+```markdown
+%% Row-Begin
+%% Cell-Begin(200px)
+%% Button(Save)
+%% Cell-End
+%% Spacer
+%% Cell-Begin(200px)
+%% Button(Send, submit)
+%% Cell-End
+%% Row-End
+
+%% Spacer(48px)
+```
+
 ### EmptyLine
 
 A line of vertical space. No parameters.
@@ -580,23 +705,36 @@ Media files are read from `assets/markdown/media` unless set otherwise (see
 uses `audioplayers`; on Linux, install the system libraries listed in
 [Quick Start](#quick-start).
 
+The file name always goes in quotes, so that spaces, commas, brackets and
+`=` in it are read as part of the name. Separate folders inside the media
+folder with `/`.
+
+```markdown
+%% Image("clinic.jpg")
+%% Image("photos/Clinic entrance (2026).jpg", width=400)
+```
+
+Escapes still work inside the quotes, so write `\"` for a quote in a file
+name. Do not separate folders with `\`: `\n` in a name such as
+`photos\new.jpg` would become a line break.
+
 ### Image
 
 ```text
-%% Image(file, [width], [height])
+%% Image("file", [width], [height])
 ```
 
-| Parameter | Default | Meaning                  |
-|-----------|---------|--------------------------|
-| `file`    | —       | File in the media folder |
-| `width`   | None    | Width in logical pixels  |
-| `height`  | None    | Height in logical pixels |
+| Parameter | Default | Meaning                             |
+|-----------|---------|-------------------------------------|
+| `file`    | —       | File in the media folder, in quotes |
+| `width`   | None    | Width in logical pixels             |
+| `height`  | None    | Height in logical pixels            |
 
 The image is never wider than the content and keeps its aspect ratio.
 
 ```markdown
-%% Image(clinic.jpg)
-%% Image(clinic.jpg, width=400)
+%% Image("clinic.jpg")
+%% Image("clinic.jpg", width=400)
 ```
 
 ### Video
@@ -604,11 +742,11 @@ The image is never wider than the content and keeps its aspect ratio.
 A video player with play, pause and seek controls.
 
 ```text
-%% Video(file)
+%% Video("file")
 ```
 
 ```markdown
-%% Video(instructions.mp4)
+%% Video("instructions.mp4")
 ```
 
 ### Audio
@@ -616,11 +754,11 @@ A video player with play, pause and seek controls.
 An audio player with play, pause, stop and seek controls.
 
 ```text
-%% Audio(file)
+%% Audio("file")
 ```
 
 ```markdown
-%% Audio(question.mp3)
+%% Audio("question.mp3")
 ```
 
 ### Timer
@@ -756,6 +894,7 @@ survey and fix any red boxes.
 | Alignment in the command name    | `%% H3Center-Begin Part 1 %% H3-End`        | `%% H3(Part 1, center)`                                    |
 |                                  | `%% AlignRight-Begin Bye %% AlignRight-End` | `%% Align(Bye, right)`                                     |
 | Dropdown options below the line  | `%% Dropdown(travel)` + `- Walk`            | `%% Dropdown-Begin(travel)` + `- Walk` + `%% Dropdown-End` |
+| Media file names without quotes  | `%% Image(clinic.jpg)`                      | `%% Image("clinic.jpg")`                                   |
 
 The rules for names and ids are in [Names and Ids](#names-and-ids).
 
@@ -795,8 +934,10 @@ The rules for names and ids are in [Names and Ids](#names-and-ids).
    `%% H3(Part 1, center)`; quote any text that contains a comma. Close
    each dropdown's options with `%% Dropdown-End`, and change its first
    line to `%% Dropdown-Begin(...)`.
-5. Mark required sliders clearly, as people must now move them.
-6. Update any code that reads the output: unanswered inputs are left out,
+5. Put the file name of every `Image`, `Video` and `Audio` in quotes,
+   e.g. `%% Image("clinic.jpg")`.
+6. Mark required sliders clearly, as people must now move them.
+7. Update any code that reads the output: unanswered inputs are left out,
    and keys follow the names you chose in step 2.
 
 ## Extending the Package
@@ -815,6 +956,10 @@ To add a command, write a `CommandDefinition` with its parameters and a
 `render` function, and add it to `commands/registry.dart`. The parser,
 argument checks and error boxes need no change. A new kind of input also
 needs an `InputType`. The tests in `test/` show how to check a command.
+
+A new widget should size itself with `contentFactorOf` or `contentWidthOf`
+from `widgets/content_width.dart`, so that it takes the usual content width
+on a page and fills its item in a [row](#row).
 
 Use `CommandDefinition.block` only when the command wraps several lines of
 content or a list; anything that fits in its arguments is a one-line

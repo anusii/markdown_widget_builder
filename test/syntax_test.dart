@@ -13,7 +13,9 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:markdown_widget_builder/src/commands/registry.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
+import 'package:markdown_widget_builder/src/parser/argument_binder.dart';
 import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
 import 'package:markdown_widget_builder/src/widgets/command_error_box.dart';
 import 'package:markdown_widget_builder/src/widgets/radio_group.dart';
@@ -49,6 +51,40 @@ void main() {
       ).single.args;
       expect(args.map((a) => a.key), [null, null, null, 'hidden']);
       expect(args.map((a) => a.value), ['Q', '1', 'Yes, (daily)', 'H=1']);
+    });
+
+    test('single and double quotes may be mixed, each closed by its own '
+        'kind', () {
+      List<String> values(String source) => [
+        for (final arg in tokenize(source).single.args) arg.value,
+      ];
+
+      expect(values('''%% Radio('Q', "1", 'Yes, "daily"', hidden="H")'''), [
+        'Q',
+        '1',
+        'Yes, "daily"',
+        'H',
+      ]);
+      expect(values('''%% Radio(Q, 2, "It's, um, complicated")'''), [
+        'Q',
+        '2',
+        "It's, um, complicated",
+      ]);
+      expect(values(r'''%% InputSL(A, 'Don\'t', "Say \"hi\"")'''), [
+        'A',
+        "Don't",
+        'Say "hi"',
+      ]);
+      expect(
+        tokenize('''%% InputSL(A, "label')''').single.error,
+        'Missing closing "',
+      );
+
+      final image = tokenize("%% Image('my photo.jpg', width='200')").single;
+      expect(bindArguments(findCommand('Image').definition, image.args), {
+        'file': 'my photo.jpg',
+        'width': '200',
+      });
     });
 
     test('joins wrapped lines and keeps apostrophes', () {
@@ -165,6 +201,40 @@ void main() {
       contains('no matching "%% Menu-Begin"'),
     ]);
     expect(find.text('%% Slider(Mood, scale=1)'), findsOneWidget);
+  });
+
+  test('file names are read whole when quoted', () {
+    Map<String, String> bind(String source) {
+      final token = tokenize(source).single;
+      return bindArguments(findCommand(token.name).definition, token.args);
+    }
+
+    expect(bind('%% Image("my  photo (1), final.jpg", 200)'), {
+      'file': 'my  photo (1), final.jpg',
+      'width': '200',
+    });
+    expect(bind("%% Video(file='a=b.mp4')"), {'file': 'a=b.mp4'});
+    expect(bind('%% Audio("clips/intro.mp3")'), {'file': 'clips/intro.mp3'});
+  });
+
+  testWidgets('file names must be quoted', (tester) async {
+    final r = await _parse(tester, '''
+%% Image(clinic.jpg, width=400)
+%% Video(file=intro.mp4)
+%% Audio(question.mp3)
+%% Image("")
+%% Image("photos\\new.jpg")
+''');
+    expect(r.errors, [
+      allOf(
+        contains('Put "file" in quotes: "clinic.jpg"'),
+        contains('Usage: %% Image("file", [width], [height])'),
+      ),
+      contains('Put "file" in quotes: file="intro.mp4"'),
+      contains('Put "file" in quotes: "question.mp3"'),
+      contains('"file" must not be empty'),
+      contains('Separate folders with "/"'),
+    ]);
   });
 
   testWidgets('commands written in the wrong form say how to write them', (

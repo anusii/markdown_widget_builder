@@ -33,8 +33,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor, screenWidth;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A grid of cards, one per menu item. Tapping a card opens the `## Title`
 /// section of the document with the same title.
@@ -105,7 +104,7 @@ class MenuWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final menuItems = _parseMenuItems(menuContent);
-    final gridWidth = screenWidth(context) * contentWidthFactor;
+    final gridWidth = contentWidthOf(context);
 
     return Center(
       child: SizedBox(

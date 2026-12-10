@@ -30,8 +30,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// The options of a radio or checkbox group, one per row, followed by half
 /// a line of space.
@@ -48,7 +47,7 @@ class OptionList extends StatelessWidget {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Padding(
           padding: EdgeInsets.only(bottom: halfLine),
           child: Column(
