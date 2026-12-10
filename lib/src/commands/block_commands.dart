@@ -1,4 +1,4 @@
-/// Block commands: menus, descriptions and hidden sections.
+/// Block commands: menus, descriptions, rows and cells.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -31,12 +31,17 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/model/cell_width.dart';
+import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/widgets/conditional_section.dart';
 import 'package:markdown_widget_builder/src/widgets/description_box.dart';
 import 'package:markdown_widget_builder/src/widgets/menu_widget.dart';
+import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
 
 /// Blocks written as `%% Name-Begin` ... `%% Name-End`. Each wraps several
-/// lines of content or a list. `Dropdown` and the block form of `Button` are
-/// defined with the other inputs and buttons.
+/// lines of content or a list. `Dropdown`, the block form of `Button` and
+/// the conditional sections `Hidden` and `Show` are defined with the other
+/// inputs, buttons and logic commands.
 
 final List<CommandDefinition> blockCommands = [
   const CommandDefinition.block('Menu', render: _renderMenu),
@@ -45,9 +50,19 @@ final List<CommandDefinition> blockCommands = [
     render: (ctx, call) => ctx.page.add(DescriptionBox(content: call.body)),
   ),
   const CommandDefinition.block(
-    'Hidden',
-    params: [ParamSpec('id', required: true)],
-    render: _renderHidden,
+    'Row',
+    params: [
+      ParamSpec('gap', fallback: '16'),
+      ParamSpec('align', fallback: 'top'),
+    ],
+    parsesBody: true,
+    render: _renderRow,
+  ),
+  const CommandDefinition.block(
+    'Cell',
+    params: [ParamSpec('width', fallback: 'auto')],
+    parsesBody: true,
+    render: _renderCell,
   ),
 ];
 
@@ -66,17 +81,95 @@ void _renderMenu(CommandContext ctx, Invocation call) {
   if (ctx.isTopLevel) ctx.stop();
 }
 
-/// A section shown only while an option linked to its id is selected.
+/// Widgets side by side. Each widget in the body is one item of the row;
+/// a `%% Cell` block groups widgets into one item and sets its width, and
+/// a `%% Spacer` adds blank space.
 
-void _renderHidden(CommandContext ctx, Invocation call) {
-  final id = call.identifier('id');
+void _renderRow(CommandContext ctx, Invocation call) {
+  final gap = call.pixels('gap')!;
+  final align = _verticalAlignment(call);
+  final widgets = _onePage(ctx.parseNested(call.body, inRow: true), 'Row');
+  if (widgets.isEmpty) {
+    throw const CommandError(
+      'A row needs at least one widget between "%% Row-Begin" and '
+      '"%% Row-End".',
+    );
+  }
+
+  final items = <RowItem>[];
+  for (final widget in widgets) {
+    switch (widget) {
+      case RowCell(:final width, :final child):
+        items.add(RowItem(width, child));
+      case RowSpacer(:final width):
+        items.add(RowItem(width));
+      // A section takes room in the row only while it is open.
+      case ConditionalSection(:final isOpen):
+        items.add(RowItem(const AutoWidth(), widget, isOpen));
+      default:
+        items.add(RowItem(const AutoWidth(), widget));
+    }
+  }
+
+  final percent = items
+      .map((item) => item.width)
+      .whereType<PercentWidth>()
+      .fold<double>(0, (sum, width) => sum + width.percent);
+  if (percent > 100) {
+    throw CommandError(
+      'The percentage widths in this row add up to '
+      '${formatNumber(percent)}%, more than 100%.',
+    );
+  }
+
+  ctx.page.add(RowLayout(items: items, gap: gap, align: align));
+}
+
+/// Several widgets stacked in one item of a row, at the width given.
+
+void _renderCell(CommandContext ctx, Invocation call) {
+  if (!ctx.inRow) {
+    throw const CommandError(
+      '"%% Cell-Begin" can be used only directly inside a row, between '
+      '"%% Row-Begin" and "%% Row-End".',
+    );
+  }
+  final width = call.width('width')!;
+  final widgets = _onePage(ctx.parseNested(call.body), 'Cell');
   ctx.page.add(
-    Visibility(
-      visible: ctx.state.isOpen(id),
+    RowCell(
+      width: width,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: ctx.parseHidden(id, call.body),
+        children: widgets,
       ),
     ),
   );
+}
+
+/// The widgets of [pages], which must not contain a page break, since a
+/// row cannot be split across pages.
+
+List<Widget> _onePage(List<List<Widget>> pages, String block) {
+  if (pages.length > 1) {
+    throw CommandError(
+      '"%% PageBreak" cannot be used between "%% $block-Begin" and '
+      '"%% $block-End".',
+    );
+  }
+  return pages.isEmpty ? const [] : pages.single;
+}
+
+/// The vertical alignment in `align`: `top`, `center` or `bottom`.
+
+CrossAxisAlignment _verticalAlignment(Invocation call) {
+  final value = call['align']!;
+  return switch (value.trim()) {
+    'top' => CrossAxisAlignment.start,
+    'center' => CrossAxisAlignment.center,
+    'bottom' => CrossAxisAlignment.end,
+    _ => throw CommandError(
+      'Unknown alignment "$value". Use top, center or bottom.',
+    ),
+  };
 }

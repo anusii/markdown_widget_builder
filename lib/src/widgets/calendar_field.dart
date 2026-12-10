@@ -31,8 +31,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A read-only text box showing a date, with a button that opens a date
 /// picker.
@@ -61,11 +61,7 @@ class _CalendarFieldState extends State<CalendarField> {
 
   /// The date as YYYY-MM-DD, or an empty string.
 
-  static String _format(DateTime? date) {
-    if (date == null) return '';
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return '${date.year}-${twoDigits(date.month)}-${twoDigits(date.day)}';
-  }
+  static String _format(DateTime? date) => date == null ? '' : formatDate(date);
 
   @override
   void initState() {
@@ -131,7 +127,7 @@ class _CalendarFieldState extends State<CalendarField> {
   Widget build(BuildContext context) {
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: TextFormField(

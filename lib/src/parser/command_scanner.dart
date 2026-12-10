@@ -177,7 +177,8 @@ int _errorEnd(String source, int from) {
 ///   first character; `Don't know` needs no escaping.
 /// - Runs of spaces and line breaks become one space; unquoted values are
 ///   trimmed.
-/// - `key=value` names a parameter when `key` is a plain identifier.
+/// - `key=value` names a parameter when `key` is a plain identifier. `==`
+///   never does, so a condition such as `smoker == yes` needs no quotes.
 /// - The list may span lines but not a blank line or another `%%` command.
 
 class _ArgumentScanner {
@@ -258,6 +259,7 @@ class _ArgumentScanner {
           depth == 0 &&
           _key == null &&
           !_quoted &&
+          !_nextIs('=') &&
           _identifier.hasMatch(_value.toString())) {
         _key = _value.toString();
         _resetValue();
@@ -275,6 +277,8 @@ class _ArgumentScanner {
 
   ({List<Argument> args, int end, String? error}) _fail(String message) =>
       (args: const <Argument>[], end: i, error: message);
+
+  bool _nextIs(String c) => i + 1 < s.length && s[i + 1] == c;
 
   bool _isSpace(String c) => c == ' ' || c == '\t' || c == '\n' || c == '\r';
 

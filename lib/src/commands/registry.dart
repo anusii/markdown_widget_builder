@@ -33,6 +33,7 @@ import 'package:markdown_widget_builder/src/commands/button_commands.dart';
 import 'package:markdown_widget_builder/src/commands/command.dart';
 import 'package:markdown_widget_builder/src/commands/content_commands.dart';
 import 'package:markdown_widget_builder/src/commands/input_commands.dart';
+import 'package:markdown_widget_builder/src/commands/logic_commands.dart';
 import 'package:markdown_widget_builder/src/commands/option_commands.dart';
 import 'package:markdown_widget_builder/src/commands/text_commands.dart';
 
@@ -45,6 +46,7 @@ final List<CommandDefinition> _allCommands = [
   ...textCommands,
   ...buttonCommands,
   ...blockCommands,
+  ...logicCommands,
 ];
 
 final Map<String, CommandDefinition> _oneLine = {

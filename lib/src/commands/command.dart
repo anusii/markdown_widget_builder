@@ -30,6 +30,10 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:markdown_widget_builder/src/logic/condition.dart';
+import 'package:markdown_widget_builder/src/logic/condition_parser.dart';
+import 'package:markdown_widget_builder/src/model/cell_width.dart';
+import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
@@ -56,7 +60,25 @@ class ParamSpec {
 
   final String? fallback;
 
-  const ParamSpec(this.name, {this.required = false, this.fallback});
+  /// Whether the value must be written in quotes. File names are, so that
+  /// spaces, commas, brackets and `=` in them are always read as part of
+  /// the name.
+
+  final bool quoted;
+
+  const ParamSpec(
+    this.name, {
+    this.required = false,
+    this.fallback,
+    this.quoted = false,
+  });
+
+  /// How the parameter is written in [CommandDefinition.usage].
+
+  String get usage {
+    final text = quoted ? '"$name"' : name;
+    return required ? text : '[$text]';
+  }
 }
 
 // Names and ids: letters (of any script), digits, `_`, `-` and `.`.
@@ -90,11 +112,24 @@ class CommandDefinition {
   /// Whether the command is a block written as `Name-Begin` ... `Name-End`.
   ///
   /// A command is a block when it wraps something that does not fit in its
-  /// arguments: several lines of content (a description or hidden section)
-  /// or a list (menu items, dropdown options or required inputs). Anything
-  /// that fits on one line, such as a heading, is a one-line command.
+  /// arguments: several lines of content (a description or conditional
+  /// section) or a list (menu items, dropdown options or required inputs).
+  /// Anything that fits on one line, such as a heading, is a one-line
+  /// command.
 
   final bool isBlock;
+
+  /// Whether the body of a block holds commands that are run, as in a
+  /// section or a row, rather than text or a list, whose `%%` lines are
+  /// never commands.
+
+  final bool parsesBody;
+
+  /// The kind of input the command creates, if any. The input's name is its
+  /// `name` parameter. Every input is known before anything is rendered, so
+  /// that a condition or rule may refer to an input further down.
+
+  final InputType? input;
 
   /// Runs over the whole document before anything is rendered, e.g. to learn
   /// which inputs are required.
@@ -106,22 +141,27 @@ class CommandDefinition {
   const CommandDefinition(
     this.name, {
     this.params = const [],
+    this.input,
     this.prepare,
     required this.render,
-  }) : isBlock = false;
+  }) : isBlock = false,
+       parsesBody = false;
 
   const CommandDefinition.block(
     this.name, {
     this.params = const [],
+    this.parsesBody = false,
+    this.input,
     this.prepare,
     required this.render,
   }) : isBlock = true;
 
-  /// How the command is written, e.g. `%% Slider(name, [min], ...)`.
+  /// How the command is written, e.g. `%% Slider(name, [min], ...)` or
+  /// `%% Image("file", [width], [height])`.
 
   String get usage {
     final suffix = isBlock ? '-Begin' : '';
-    final list = params.map((p) => p.required ? p.name : '[${p.name}]');
+    final list = params.map((p) => p.usage);
     return '%% $name$suffix(${list.join(', ')})';
   }
 }
@@ -188,7 +228,56 @@ class Invocation {
     }
     return value;
   }
+
+  /// The width in [key], written as `50%`, `200px`, `200` or `auto`, or
+  /// null when it is omitted.
+
+  CellWidth? width(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    return CellWidth.tryParse(raw) ??
+        (throw CommandError(
+          'Invalid $key "$raw". Write it like 50%, 200px or auto; a '
+          'percentage may be at most 100%.',
+        ));
+  }
+
+  /// The condition in [key], such as `smoker == yes`, or null when it is
+  /// omitted. See `condition_parser.dart` for how conditions are written.
+
+  Condition? condition(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    try {
+      return parseCondition(raw);
+    } on ConditionFormatException catch (e) {
+      throw CommandError('Invalid condition "$raw" in "$key": ${e.message}');
+    }
+  }
+
+  /// The length in logical pixels in [key], written as `16` or `16px`, or
+  /// null when it is omitted.
+
+  double? pixels(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    return tryParsePixels(raw) ??
+        (throw CommandError(
+          '"$key" must be a number of pixels, such as 16 or 16px, '
+          'not "$raw".',
+        ));
+  }
 }
+
+/// Parses content nested inside a command and returns its pages. The
+/// content belongs to the section [sectionId], if given, and sits directly
+/// in a row if [inRow] is true.
+
+typedef NestedParser = List<List<Widget>> Function(
+  String content, {
+  String? sectionId,
+  bool inRow,
+});
 
 /// What a command can see and do while it is rendered.
 
@@ -201,17 +290,29 @@ class CommandContext {
 
   final VoidCallback rebuild;
 
-  /// Ids of the hidden sections enclosing the command, outermost first.
+  /// Ids of the sections (`%% Hidden` or `%% Show`) enclosing the command,
+  /// outermost first.
 
-  final List<String> hiddenPath;
+  final List<String> sectionPath;
 
   /// Where rendered widgets go.
 
   final PageAccumulator page;
 
-  /// Parses the content of a hidden section and returns its widgets.
+  /// Whether the command is in the document itself rather than nested in
+  /// a block such as a section or a row.
 
-  final List<Widget> Function(String hiddenId, String content) parseHidden;
+  final bool isTopLevel;
+
+  /// Whether the command sits directly in a row (`%% Row-Begin` ...
+  /// `%% Row-End`), where each widget becomes one item of the row.
+
+  final bool inRow;
+
+  /// Parses content nested inside the command, such as the body of a
+  /// section, a row or a cell.
+
+  final NestedParser parseNested;
 
   bool _stopped = false;
 
@@ -220,12 +321,12 @@ class CommandContext {
     required this.state,
     required this.config,
     required this.rebuild,
-    required this.hiddenPath,
+    required this.sectionPath,
     required this.page,
-    required this.parseHidden,
+    required this.parseNested,
+    this.isTopLevel = true,
+    this.inRow = false,
   });
-
-  bool get isTopLevel => hiddenPath.isEmpty;
 
   /// Whether a command asked to ignore the rest of the content.
 
@@ -235,10 +336,11 @@ class CommandContext {
 
   void stop() => _stopped = true;
 
-  /// Registers input [name] of [type]. A name may be reused only by the same
-  /// type of input, e.g. by the options of one radio group.
+  /// Registers input [name] of [type] and returns its record. A name may be
+  /// reused only by the same type of input, e.g. by the options of one radio
+  /// group.
 
-  void registerInput(
+  InputInfo registerInput(
     String name,
     InputType type, {
     Object? initial,
@@ -250,7 +352,30 @@ class CommandContext {
         'The name "$name" is already used by "%% ${existing.command}".',
       );
     }
-    state.register(name, type, hiddenPath, initial: initial, label: label);
+    return state.register(
+      name,
+      type,
+      sectionPath,
+      initial: initial,
+      label: label,
+    );
+  }
+
+  /// Checks that each of [names] is the name of an input in the document.
+
+  void requireInputs(Iterable<String> names) {
+    for (final name in names) {
+      if (state.declaredType(name) != null) continue;
+      final lower = name.toLowerCase();
+      final similar = state.declaredNames.where(
+        (n) => n.toLowerCase() == lower,
+      );
+      throw CommandError(
+        'No input is named "$name".'
+        '${similar.isEmpty ? '' : ' Did you mean "${similar.first}"?'}'
+        ' Names are case-sensitive.',
+      );
+    }
   }
 
   /// Stores a value entered by the user and rebuilds. A text field passes

@@ -31,7 +31,9 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/model/group_option.dart';
+import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/widgets/checkbox_group.dart';
 import 'package:markdown_widget_builder/src/widgets/radio_group.dart';
@@ -51,11 +53,13 @@ final List<CommandDefinition> optionCommands = [
   CommandDefinition(
     'Radio',
     params: _optionParams,
+    input: InputType.radio,
     render: (ctx, call) => _addOption(ctx, call, InputType.radio),
   ),
   CommandDefinition(
     'Checkbox',
     params: _optionParams,
+    input: InputType.checkbox,
     render: (ctx, call) => _addOption(ctx, call, InputType.checkbox),
   ),
 ];
@@ -65,15 +69,23 @@ void _addOption(CommandContext ctx, Invocation call, InputType type) {
   final value = call.text('value');
   final hidden = call['hidden'] == null ? null : call.identifier('hidden');
 
-  ctx.registerInput(
-    name,
-    type,
-    initial: type == InputType.checkbox ? <String>{} : null,
-  );
+  ctx
+      .registerInput(
+        name,
+        type,
+        initial: type == InputType.checkbox ? <String>{} : null,
+      )
+      .addChoice(Choice(value));
+
+  // The section opens while this option is chosen (or ticked).
+
+  if (hidden != null) {
+    ctx.state.linkSection(hidden, Comparison(name, Comparator.equal, [value]));
+  }
 
   ctx.page.addToGroup(
     '${type.command}:$name',
-    GroupOption(value: value, label: call['label'] ?? value, hiddenId: hidden),
+    GroupOption(value: value, label: call['label'] ?? value),
     (options) => type == InputType.radio
         ? _radioGroup(ctx, name, options)
         : _checkboxGroup(ctx, name, options),
@@ -87,21 +99,7 @@ Widget _radioGroup(CommandContext ctx, String name, List<GroupOption> options) {
     child: RadioGroupField(
       options: options,
       selectedValue: ctx.state.valueOf<String>(name),
-      onChanged: (selected) {
-        // Open only the hidden sections linked to the selected option.
-
-        for (final option in options) {
-          final id = option.hiddenId;
-          if (id != null) ctx.state.setOpen(id, false);
-        }
-        for (final option in options) {
-          final id = option.hiddenId;
-          if (id != null && option.value == selected) {
-            ctx.state.setOpen(id, true);
-          }
-        }
-        ctx.update(name, selected);
-      },
+      onChanged: (selected) => ctx.update(name, selected),
     ),
   );
 }
@@ -117,21 +115,7 @@ Widget _checkboxGroup(
     child: CheckboxGroup(
       options: options,
       selectedValues: ctx.state.valueOf<Set<String>>(name)!,
-      onChanged: (selected) {
-        // A hidden section is open while any option linked to it is ticked.
-
-        final ids = {
-          for (final option in options)
-            if (option.hiddenId != null) option.hiddenId!,
-        };
-        for (final id in ids) {
-          ctx.state.setOpen(
-            id,
-            options.any((o) => o.hiddenId == id && selected.contains(o.value)),
-          );
-        }
-        ctx.update(name, selected);
-      },
+      onChanged: (selected) => ctx.update(name, selected),
     ),
   );
 }

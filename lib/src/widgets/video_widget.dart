@@ -35,9 +35,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
 import 'package:markdown_widget_builder/src/utils/media_file.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A video player for a file in the media folder.
 
@@ -96,7 +95,7 @@ class _VideoWidgetState extends State<VideoWidget> {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: Focus(

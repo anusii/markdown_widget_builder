@@ -1,0 +1,121 @@
+/// What the parser learns about each input.
+///
+/// Copyright (C) 2026, Software Innovation Institute, ANU.
+///
+/// Licensed under the MIT License (the "License").
+///
+/// License: https://choosealicense.com/licenses/mit/.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+///
+/// Authors: Tony Chen
+
+library;
+
+import 'package:markdown_widget_builder/src/logic/condition.dart';
+import 'package:markdown_widget_builder/src/model/input_type.dart';
+import 'package:markdown_widget_builder/src/model/input_value.dart';
+
+/// One option of a radio group, checkbox group or dropdown, offered while
+/// [when] holds, or always when it is null.
+
+class Choice {
+  final String value;
+  final Condition? when;
+
+  const Choice(this.value, [this.when]);
+}
+
+/// An input found by the latest parse.
+
+class InputInfo {
+  final InputType type;
+
+  /// Ids of the sections enclosing the input, outermost first.
+
+  final List<String> sectionPath;
+
+  /// The text shown with the input, if any.
+
+  final String? label;
+
+  final List<Choice> _choices = [];
+
+  /// The range of a slider.
+
+  double? min;
+  double? max;
+
+  InputInfo(this.type, this.sectionPath, {this.label});
+
+  /// Adds an option. Radio and checkbox options are added one at a time, as
+  /// their commands are rendered.
+
+  void addChoice(Choice choice) => _choices.add(choice);
+
+  /// The options offered for the answers in [scope], in order, each once.
+
+  List<String> choicesIn(ConditionScope scope) => [
+    ...{
+      for (final choice in _choices)
+        if (choice.when?.holds(scope) ?? true) choice.value,
+    },
+  ];
+
+  /// Whether the options offered change with the answer to input [name].
+
+  bool choicesDependOn(String name) =>
+      _choices.any((c) => c.when?.names.contains(name) ?? false);
+
+  /// The value this input takes from [text], or null when [text] is not a
+  /// valid value for it: a number for a slider (kept within its range), a
+  /// date for a calendar, or options it offers for a radio group, checkbox
+  /// group or dropdown.
+
+  ({Object? value})? valueFrom(String text, ConditionScope scope) {
+    final read = valueFromText(type, text);
+    if (read == null) return null;
+
+    return switch (read.value) {
+      double number => (value: number.clamp(min ?? number, max ?? number)),
+      String choice when _hasChoices =>
+        choicesIn(scope).contains(choice) ? read : null,
+      Set<String> ticked =>
+        choicesIn(scope).toSet().containsAll(ticked) ? read : null,
+      _ => read,
+    };
+  }
+
+  /// [current] without the options no longer offered for the answers in
+  /// [scope], or null when nothing needs to change.
+
+  ({Object? value})? prune(Object? current, ConditionScope scope) {
+    if (!_choices.any((c) => c.when != null)) return null;
+    final offered = choicesIn(scope);
+    return switch (current) {
+      String choice when !offered.contains(choice) => (value: null),
+      Set<String> ticked when !offered.toSet().containsAll(ticked) => (
+        value: ticked.intersection(offered.toSet()),
+      ),
+      _ => null,
+    };
+  }
+
+  bool get _hasChoices => type == InputType.radio || type == InputType.dropdown;
+}

@@ -3,7 +3,9 @@
 - Sliders
 - Text
 - Media
+- Layout
 - New Syntax
+- Logic
 - Retired Syntax
 %% Menu-End
 
@@ -267,7 +269,7 @@ timer. They can add context to questions or give instructions.
 
 %% EmptyLine
 
-%% Video(sample_video.mp4)
+%% Video("sample_video.mp4")
 
 %% H6("📍The Birch Building, ANU. Filmed by @tonypioneer.", right)
 
@@ -276,7 +278,7 @@ timer. They can add context to questions or give instructions.
 2. A sample audio clip. It could be a voice message, background music or a
    recording related to the survey.
 
-%% Audio(sample_audio.mp3)
+%% Audio("sample_audio.mp3")
 
 %% EmptyLine
 
@@ -288,19 +290,19 @@ timer. They can add context to questions or give instructions.
 
 %% Align(Original, center)
 
-%% Image(sample_image.jpg)
+%% Image("sample_image.jpg")
 
 %% H6("📍Hancock Library, ANU. Photo by @tonypioneer.", right)
 
 %% Align(Resized (400 x 300), center)
 
-%% Image(sample_image.jpg, 400, 300)
+%% Image("sample_image.jpg", 400, 300)
 
 %% EmptyLine
 
 %% Align(Resized (133 x 100), center)
 
-%% Image(sample_image.jpg, width=133, height=100)
+%% Image("sample_image.jpg", width=133, height=100)
 
 %% EmptyLine
 
@@ -309,6 +311,79 @@ timer. They can add context to questions or give instructions.
 %% Timer(1m30s)
 
 %% EmptyLine
+
+## Layout
+
+%% Description-Begin
+This survey shows how to put several widgets **side by side** with rows,
+set the width of each part of a row with cells, and add blank space with
+spacers.
+%% Description-End
+
+%% EmptyLine
+
+1. **Equal widths.** Each widget in a row takes an equal share of its width.
+
+%% Row-Begin
+%% InputSL(given_name, label=Given name)
+%% InputSL(family_name, label=Family name)
+%% Calendar(birth_date, label=Date of birth)
+%% Row-End
+
+%% EmptyLine
+
+2. **Set widths.** A cell sets its width as a percentage of the row, in
+   pixels, or `auto` for an equal share of what is left. Here the question
+   takes 30%, and the answer the rest.
+
+%% Row-Begin(align=center)
+%% Cell-Begin(30%)
+How many hours did you sleep last night?
+%% Cell-End
+%% Cell-Begin(auto)
+%% Slider(sleep_last_night, max=12, step=0.5)
+%% Cell-End
+%% Row-End
+
+%% EmptyLine
+
+3. **Several widgets in one cell.** A cell may hold any number of widgets,
+   one above the other, including another row.
+
+%% Row-Begin(gap=32)
+%% Cell-Begin(50%)
+%% H4(Before work)
+%% Radio(breakfast, yes, I had breakfast)
+%% Radio(breakfast, no, I skipped breakfast)
+%% Cell-End
+%% Cell-Begin(50%)
+%% H4(After work)
+%% Checkbox(evening, walk, A walk)
+%% Checkbox(evening, screen, Screen time)
+%% Checkbox(evening, read, Reading)
+%% Cell-End
+%% Row-End
+
+%% EmptyLine
+
+4. **Spacers.** In a row, a spacer is horizontal blank space: a fixed
+   width, or flexible to push the widgets on either side of it apart.
+
+%% Row-Begin
+%% Cell-Begin(200px)
+%% Button(Save, save, layout)
+%% Cell-End
+%% Spacer
+%% Cell-Begin(200px)
+%% Button(Show answers, callback)
+%% Cell-End
+%% Row-End
+
+Outside a row, a spacer is vertical space of any height.
+
+%% Spacer(48px)
+
+%% Align(48 pixels above this line, center)
 
 ## New Syntax
 
@@ -394,6 +469,135 @@ How do you take it?
 
 %% EmptyLine
 
+## Logic
+
+%% Description-Begin
+This survey shows how widgets depend on one another: sections that appear
+under a condition, dropdowns whose options follow another answer, and
+answers filled in from other answers.
+%% Description-End
+
+%% EmptyLine
+
+1. **Conditional sections.** A section between `Show-Begin` and `Show-End`
+   appears while its condition holds. Do you have a pet?
+
+%% Radio(pet, yes, Yes)
+
+%% Radio(pet, no, No)
+
+%% Show-Begin(pet == yes)
+What kind of pet? Tick all that apply.
+
+%% Checkbox(pet_kind, dog, Dog)
+
+%% Checkbox(pet_kind, cat, Cat)
+
+%% Checkbox(pet_kind, other, Something else)
+
+%% Show-Begin(pet_kind == other)
+%% InputSL(pet_other, label=What kind of pet?)
+%% Show-End
+
+%% Show-Begin(pet_kind in (dog, cat) and not pet_kind == other)
+Dogs and cats only: how many walks or play sessions a day?
+
+%% Slider(pet_play, 0, 6, 1)
+%% Show-End
+%% Show-End
+
+%% EmptyLine
+
+2. **Conditions on numbers.** Type your age; the next question appears for
+   18 or over.
+
+%% InputSL(age, label=Age in years)
+
+%% Show-Begin(age >= 18)
+%% Radio(licence, yes, I hold a driving licence)
+
+%% Radio(licence, no, I do not hold a driving licence)
+%% Show-End
+
+%% EmptyLine
+
+3. **Cascading dropdowns.** The regions offered follow the country, and the
+   cities follow the region. Changing the country clears a region or city
+   that no longer fits.
+
+%% Row-Begin
+%% Dropdown-Begin(country, label=Country)
+- Australia
+- New Zealand
+%% Dropdown-End
+%% Dropdown-Begin(region, label=State or region, parent=country)
+Australia:
+- New South Wales
+- Victoria
+- Australian Capital Territory
+New Zealand:
+- Auckland
+- Canterbury
+%% Dropdown-End
+%% Dropdown-Begin(city, label=City, parent=region)
+New South Wales:
+- Sydney
+- Newcastle
+Victoria:
+- Melbourne
+- Geelong
+Australian Capital Territory:
+- Canberra
+Auckland:
+- Auckland
+Canterbury:
+- Christchurch
+%% Dropdown-End
+%% Row-End
+
+%% EmptyLine
+
+4. **Filling in answers.** Choosing a plan fills in its price and sessions,
+   which you may still change. Your full name is put together from the two
+   names above it.
+
+%% Dropdown-Begin(plan, label=Plan)
+- Basic
+- Standard
+- Premium
+%% Dropdown-End
+
+%% Row-Begin
+%% InputSL(price, label=Price per month)
+%% Slider(sessions, 0, 12)
+%% Row-End
+
+%% Set(price, $10, plan == Basic)
+%% Set(price, $20, plan == Standard)
+%% Set(price, $35, plan == Premium)
+%% Set(sessions, 4, plan == Basic)
+%% Set(sessions, 8, plan == Standard)
+%% Set(sessions, 12, plan == Premium)
+
+%% Row-Begin
+%% InputSL(given_name, label=Given name)
+%% InputSL(family_name, label=Family name)
+%% Row-End
+
+%% InputSL(full_name, label=Full name)
+
+%% Set(full_name, {given_name} {family_name})
+
+%% EmptyLine
+
+%% Button-Begin(Show answers, callback)
+- pet
+- pet_other
+- country
+- region
+- city
+%% Button-End
+
 ## Retired Syntax
 
 %% Description-Begin
@@ -464,3 +668,11 @@ Now: \%% H3(Part 1, center)
 
 Now: \%% Dropdown-Begin(pet_kind), the options as "- option" lines, then
 \%% Dropdown-End
+
+%% EmptyLine
+
+8. File names of images, videos and audio go in quotes.
+
+%% Image(sample_image.jpg)
+
+Now: \%% Image("sample_image.jpg")
