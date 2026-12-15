@@ -87,11 +87,17 @@ sealed class Condition {
 final class Answered extends Condition {
   final String name;
 
-  const Answered(this.name);
+  /// A way of writing the answer that its input offers, as `{name:format}`
+  /// does, tested instead of the answer itself: answered when not empty.
+
+  final String? format;
+
+  const Answered(this.name, [this.format]);
 
   @override
-  bool holds(ConditionScope scope) =>
-      responseOf(scope.activeValue(name)) != null;
+  bool holds(ConditionScope scope) => format == null
+      ? responseOf(scope.activeValue(name)) != null
+      : (scope.format(name, format!) ?? '').trim().isNotEmpty;
 
   @override
   Set<String> get names => {name};
@@ -123,7 +129,13 @@ final class Comparison extends Condition {
 
   final List<String> values;
 
-  const Comparison(this.name, this.op, this.values);
+  /// A way of writing the answer that its input offers, as `{name:format}`
+  /// does, such as `count` for the records of a repeat. The text it gives
+  /// is compared instead of the answer.
+
+  final String? format;
+
+  const Comparison(this.name, this.op, this.values, {this.format});
 
   @override
   Set<String> get names => {
@@ -133,7 +145,9 @@ final class Comparison extends Condition {
 
   @override
   bool holds(ConditionScope scope) {
-    final actual = scope.activeValue(name);
+    final actual = format == null
+        ? scope.activeValue(name)
+        : scope.format(name, format!);
     final values = [
       for (final value in this.values)
         value.contains('{') ? ValueTemplate(value).render(scope) : value,

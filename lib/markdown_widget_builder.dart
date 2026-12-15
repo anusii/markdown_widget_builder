@@ -33,6 +33,8 @@ library;
 export 'src/widgets/markdown_widget_builder.dart'
     show MarkdownWidgetBuilder, setMarkdownMediaPath;
 
+export 'src/parser/survey_fields.dart' show SurveyField, surveyFields;
+
 export 'src/utils/file_ops.dart'
     show
         PathType,

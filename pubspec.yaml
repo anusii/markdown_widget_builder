@@ -1,6 +1,6 @@
 name: markdown_widget_builder
 description: "Widget builder for surveys defined using markdown-like syntax."
-version: 0.0.14
+version: 0.0.15
 homepage: https://github.com/anusii/markdown_widget_builder
 
 environment:
@@ -33,6 +33,7 @@ dependencies:
   # universal_html: ^2.3.0
   universal_web: ^1.1.1+1
   url_launcher: ^6.3.2
+  geolocator: ^14.0.1
 
 dev_dependencies:
   custom_lint: ^0.8.1

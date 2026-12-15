@@ -44,11 +44,16 @@ class CheckboxGroup extends StatelessWidget {
 
   final ValueChanged<Set<String>> onChanged;
 
+  /// Whether the options are laid out side by side, wrapping as needed.
+
+  final bool horizontal;
+
   const CheckboxGroup({
     super.key,
     required this.options,
     required this.selectedValues,
     required this.onChanged,
+    this.horizontal = false,
   });
 
   void _toggle(String value, bool ticked) {
@@ -60,6 +65,7 @@ class CheckboxGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptionList(
+      horizontal: horizontal,
       rows: [
         for (final option in options)
           OptionRow(

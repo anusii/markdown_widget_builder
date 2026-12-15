@@ -31,6 +31,10 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/commands/input_commands.dart'
+    show yesOrNo;
+import 'package:markdown_widget_builder/src/commands/record_commands.dart'
+    show colourOf;
 import 'package:markdown_widget_builder/src/logic/review.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
@@ -38,7 +42,9 @@ import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/widgets/conditional_section.dart';
 import 'package:markdown_widget_builder/src/widgets/description_box.dart';
+import 'package:markdown_widget_builder/src/widgets/group_box.dart';
 import 'package:markdown_widget_builder/src/widgets/menu_widget.dart';
+import 'package:markdown_widget_builder/src/widgets/note_box.dart';
 import 'package:markdown_widget_builder/src/widgets/popup_button.dart';
 import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
 
@@ -81,6 +87,21 @@ final List<CommandDefinition> blockCommands = [
     render: _renderReview,
   ),
   const CommandDefinition.block(
+    'Group',
+    params: [
+      ParamSpec('title'),
+      ParamSpec('colour'),
+      ParamSpec('collapsed', fallback: 'no'),
+    ],
+    parsesBody: true,
+    render: _renderGroup,
+  ),
+  const CommandDefinition.block(
+    'Note',
+    params: [ParamSpec('style', fallback: 'plain')],
+    render: _renderNote,
+  ),
+  const CommandDefinition.block(
     'Row',
     params: [
       ParamSpec('gap', fallback: '16'),
@@ -110,6 +131,40 @@ void _renderMenu(CommandContext ctx, Invocation call) {
     ),
   );
   if (ctx.isTopLevel) ctx.stop();
+}
+
+/// Questions in a titled box, on a background of `colour` if given, which
+/// may be folded away. The title may show answers, as `{name}`.
+
+void _renderGroup(CommandContext ctx, Invocation call) {
+  final title = ValueTemplate(call['title'] ?? '');
+  ctx.requireInputs(title.names);
+  ctx.state.watch(title.names);
+  final widgets = _onePage(ctx.parseNested(call.body), 'Group');
+  ctx.page.add(
+    GroupBox(
+      title: title.render(ctx.state).trim(),
+      colour: colourOf(call, 'colour'),
+      collapsed: yesOrNo(call, 'collapsed'),
+      children: widgets,
+    ),
+  );
+}
+
+/// Markdown that shows answers as they change, written `{name}` as in a
+/// review: `plain`, or in a box for `info`, `warning` or `error`.
+
+void _renderNote(CommandContext ctx, Invocation call) {
+  final style =
+      NoteStyle.parse(call['style']!) ??
+      (throw CommandError(
+        'Unknown note style "${call['style']}". Use plain, info, warning '
+        'or error.',
+      ));
+  final content = ValueTemplate(call.body);
+  ctx.requireInputs(content.names);
+  ctx.state.watch(content.names);
+  ctx.page.add(NoteBox(content: content.render(ctx.state), style: style));
 }
 
 /// Widgets side by side. Each widget in the body is one item of the row;
@@ -227,12 +282,15 @@ void _renderReview(CommandContext ctx, Invocation call) {
   ctx.requireInputs(review.content.names);
   for (final MapEntry(key: input, value: formats)
       in review.content.formats.entries) {
-    final offered = valueFormats[ctx.state.declaredType(input)] ?? const [];
+    // The formats of some inputs, such as the fields of a dropdown's
+    // options or the questions of a repeat, depend on what they hold.
+
+    final offered = valueFormats[ctx.state.declaredType(input)];
+    if (offered == null) continue;
     for (final format in formats) {
       if (!offered.contains(format)) {
         throw CommandError(
-          '"$input" has no format "$format"'
-          '${offered.isEmpty ? '' : '; use ${offered.join(', ')}'}.',
+          '"$input" has no format "$format"; use ${offered.join(', ')}.',
         );
       }
     }

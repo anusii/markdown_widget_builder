@@ -32,6 +32,25 @@ import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/model/group_option.dart';
 
+/// The first widget of a page shown only under a condition, as
+/// `%% PageBreak(when=...)` starts one. It shows nothing itself.
+
+class PageGate extends StatelessWidget {
+  final bool Function() isShown;
+
+  const PageGate({super.key, required this.isShown});
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Whether [page] is shown for the answers as they stand.
+
+bool isPageShown(List<Widget> page) => switch (page.firstOrNull) {
+  PageGate(:final isShown) => isShown(),
+  _ => true,
+};
+
 /// Builds the widget of a group from all its options.
 
 typedef GroupBuilder = Widget Function(List<GroupOption> options);
@@ -71,12 +90,13 @@ class PageAccumulator {
     _groupOptions.add(option);
   }
 
-  /// Starts a new page.
+  /// Starts a new page, shown only while [isShown] returns true, if given.
+  /// The page starts with a [PageGate] saying so.
 
-  void pageBreak() {
+  void pageBreak({bool Function()? isShown}) {
     _closeGroup();
     if (_current.isNotEmpty) _pages.add(_current);
-    _current = [];
+    _current = [if (isShown != null) PageGate(isShown: isShown)];
   }
 
   /// Closes the last page and returns all pages.

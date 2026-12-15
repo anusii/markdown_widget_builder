@@ -32,12 +32,15 @@ import 'package:flutter/foundation.dart' show setEquals;
 
 import 'package:markdown_widget_builder/src/model/counts_value.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
+import 'package:markdown_widget_builder/src/model/location_value.dart';
+import 'package:markdown_widget_builder/src/model/repeat_value.dart';
 import 'package:markdown_widget_builder/src/model/timer_value.dart';
 
 // A text input or variable holds a String, a slider a double, a radio
 // group or dropdown a String?, a checkbox group a Set<String>, a calendar a
 // DateTime?, a time a String (HH:MM:SS once complete), a table of counts a
-// CountsValue and a timer a TimerValue?.
+// CountsValue, a timer a TimerValue?, a number the String typed, a location
+// a LocationValue? and a repeat a RepeatValue? (null until it is shown).
 
 /// The JSON form of [value], or null when it is no answer.
 
@@ -48,6 +51,8 @@ Object? responseOf(Object? value) {
     DateTime date => formatDate(date),
     CountsValue counts => counts.hasCounts ? counts : null,
     TimerValue timer => timer.toResponse(),
+    LocationValue location => location.toResponse(),
+    RepeatValue repeat => repeat.filledIn.isEmpty ? null : repeat,
     _ => value,
   };
 }
@@ -63,6 +68,7 @@ String valueText(Object? value) {
     Set<String> set => set.join(', '),
     DateTime date => formatDate(date),
     CountsValue counts => '${counts.total}',
+    RepeatValue repeat => '${repeat.filledIn.length}',
     _ => value.toString(),
   };
 }
@@ -80,6 +86,36 @@ bool sameValue(Object? a, Object? b) {
 
 const Map<InputType, List<String>> valueFormats = {
   InputType.counts: ['rows', 'total', 'table'],
+  InputType.inputSL: textFormats,
+  InputType.inputML: textFormats,
+  InputType.variable: textFormats,
+};
+
+/// The formats of text: the distinct items of a list separated by commas,
+/// in alphabetical order, separated by commas (`unique`) or one per line
+/// (`lines`), and how many there are (`count`).
+
+const List<String> textFormats = ['unique', 'lines', 'count'];
+
+/// The distinct items of [text], a list separated by commas or line
+/// breaks, in alphabetical order whatever the case.
+
+List<String> distinctItems(String text) {
+  final seen = <String>{};
+  return [
+    for (final part in text.split(RegExp(r'[,\n]')))
+      if (part.trim() case final item when item.isNotEmpty && seen.add(item))
+        item,
+  ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+}
+
+/// [text] written as one of the [textFormats], or null for another format.
+
+String? formatText(String text, String format) => switch (format) {
+  'unique' => distinctItems(text).join(', '),
+  'lines' => distinctItems(text).join('  \n'),
+  'count' => '${distinctItems(text).length}',
+  _ => null,
 };
 
 /// [date] as YYYY-MM-DD.
@@ -175,6 +211,14 @@ String timeOf(DateTime moment) =>
         null => null,
         final counts => (value: counts),
       },
+    Map<Object?, Object?> map when type == InputType.location =>
+      switch (LocationValue.fromResponse(map)) {
+        null => null,
+        final location => (value: location),
+      },
+    num number when type == InputType.number => (
+      value: formatNumber(number.toDouble()),
+    ),
     Map<Object?, Object?> map when type == InputType.timer =>
       switch (TimerValue.fromResponse(map)) {
         null => null,
@@ -198,7 +242,16 @@ String timeOf(DateTime moment) =>
     case InputType.inputSL:
     case InputType.inputML:
     case InputType.variable:
+    case InputType.number:
       return (value: text);
+    case InputType.location:
+      if (trimmed.isEmpty) return (value: null);
+      final location = LocationValue.tryParse(trimmed);
+      return location == null ? null : (value: location);
+    case InputType.repeat:
+      // Records can only be cleared from text; they are made afresh when
+      // the repeat is next shown.
+      return trimmed.isEmpty ? (value: null) : null;
     case InputType.time:
       // A time may be cleared, or given as HH:MM or HH:MM:SS.
       if (trimmed.isEmpty) return (value: '');

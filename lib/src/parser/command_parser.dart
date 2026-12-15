@@ -97,6 +97,7 @@ class CommandParser {
       sectionPath: sectionPath,
       page: page,
       parseNested: _parseNested,
+      parseRecord: _parseRecord,
       isTopLevel: isTopLevel,
       inRow: inRow,
     );
@@ -259,6 +260,18 @@ class CommandParser {
       inRow: inRow,
     ).parse();
   }
+
+  /// Parses the body of a repeat as a survey of its own, answered in the
+  /// [record]'s state.
+
+  List<List<Widget>> _parseRecord(String body, SurveyState record) =>
+      CommandParser(
+        context: context,
+        content: body,
+        state: record,
+        config: config,
+        rebuild: rebuild,
+      ).parse();
 
   void _addText(PageAccumulator page, int start, int end) {
     if (end <= start) return;

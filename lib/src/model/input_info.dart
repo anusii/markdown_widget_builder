@@ -40,7 +40,20 @@ class Choice {
   final String value;
   final Condition? when;
 
-  const Choice(this.value, [this.when]);
+  /// The text shown for the option, when it is not [value] itself.
+
+  final String? label;
+
+  /// Values that go with the option, such as a code for a database, which
+  /// `{name:key}` gives for the option chosen.
+
+  final Map<String, String> fields;
+
+  const Choice(this.value, [this.when, this.label, this.fields = const {}]);
+
+  /// The text shown for the option.
+
+  String get shown => label ?? value;
 }
 
 /// An input found by the latest parse.
@@ -88,6 +101,15 @@ class InputInfo {
 
   String? Function(Object? value, String format, ConditionScope scope)? format;
 
+  /// For a value worked out afresh from other answers whenever it is read,
+  /// as `%% Variable(name, calculate=...)` is: how to work it out.
+
+  Object? Function(ConditionScope scope)? compute;
+
+  /// The inputs [compute] reads.
+
+  Set<String> dependsOn = const {};
+
   InputInfo(this.type, this.sectionPath, {this.label});
 
   /// Adds an option. Radio and checkbox options are added one at a time, as
@@ -103,6 +125,33 @@ class InputInfo {
         if (choice.when?.holds(scope) ?? true) choice.value,
     },
   ];
+
+  /// The text shown for the option [value]: its label, if it has one.
+
+  String labelOf(String value) {
+    for (final choice in _choices) {
+      if (choice.value == value) return choice.shown;
+    }
+    return value;
+  }
+
+  /// The labels of the options, by value, for the options that have one.
+
+  Map<String, String> get labels => {
+    for (final choice in _choices)
+      if (choice.label != null) choice.value: choice.label!,
+  };
+
+  /// The field [key] of the option [value]: empty when the option has no
+  /// such field but another option has, and null when no option has it.
+
+  String? fieldOf(String? value, String key) {
+    if (!_choices.any((choice) => choice.fields.containsKey(key))) return null;
+    for (final choice in _choices) {
+      if (choice.value == value) return choice.fields[key] ?? '';
+    }
+    return '';
+  }
 
   /// Whether the options offered change with the answer to input [name].
 

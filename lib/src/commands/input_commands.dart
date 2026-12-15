@@ -36,11 +36,15 @@ import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/model/location_value.dart';
 import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
 import 'package:markdown_widget_builder/src/widgets/calendar_field.dart';
 import 'package:markdown_widget_builder/src/widgets/dropdown_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/input_field.dart';
+import 'package:markdown_widget_builder/src/widgets/location_field.dart';
+import 'package:markdown_widget_builder/src/widgets/number_field.dart';
 import 'package:markdown_widget_builder/src/widgets/required_field.dart';
+import 'package:markdown_widget_builder/src/widgets/search_field.dart';
 import 'package:markdown_widget_builder/src/widgets/slider_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/time_field.dart';
 
@@ -74,7 +78,13 @@ final List<CommandDefinition> inputCommands = [
   // A block, like `Menu`, because its options are a list.
   const CommandDefinition.block(
     'Dropdown',
-    params: [_name, _label, ParamSpec('parent')],
+    params: [
+      _name,
+      _label,
+      ParamSpec('parent'),
+      ParamSpec('value'),
+      ParamSpec('search', fallback: 'no'),
+    ],
     input: InputType.dropdown,
     render: _renderDropdown,
   ),
@@ -90,9 +100,31 @@ final List<CommandDefinition> inputCommands = [
       _name,
       ParamSpec('value'),
       ParamSpec('output', fallback: 'yes'),
+      ParamSpec('calculate'),
     ],
     input: InputType.variable,
     render: _renderVariable,
+  ),
+  const CommandDefinition(
+    'Number',
+    params: [
+      _name,
+      _label,
+      ParamSpec('min'),
+      ParamSpec('max'),
+      ParamSpec('type', fallback: 'integer'),
+      ParamSpec('step', fallback: '1'),
+      ParamSpec('value'),
+      ParamSpec('spinner', fallback: 'no'),
+    ],
+    input: InputType.number,
+    render: _renderNumber,
+  ),
+  const CommandDefinition(
+    'Location',
+    params: [_name, _label],
+    input: InputType.location,
+    render: _renderLocation,
   ),
   const CommandDefinition(
     'Slider',
@@ -111,7 +143,7 @@ final List<CommandDefinition> inputCommands = [
 void _renderText(CommandContext ctx, Invocation call, InputType type) {
   final name = call.identifier('name');
   final label = call['label'];
-  ctx.registerInput(name, type, initial: '', label: label);
+  ctx.registerInput(name, type, initial: '', label: label).format = _textFormat;
   ctx.page.add(
     RequiredField.of(
       ctx.state,
@@ -154,25 +186,70 @@ void _renderDropdown(CommandContext ctx, Invocation call) {
   final parent = call['parent'] == null ? null : call.identifier('parent');
   final choices = _dropdownChoices(ctx, call.body, name, parent);
   final label = call['label'];
+  final search = yesOrNo(call, 'search');
 
   final info = ctx.registerInput(name, InputType.dropdown, label: label);
   choices.forEach(info.addChoice);
 
+  // `{name:label}` gives the text shown for the option chosen, and
+  // `{name:key}` the field `key` that goes with it.
+
+  info.format = (value, format, scope) => format == 'label'
+      ? (value is String ? info.labelOf(value) : '')
+      : info.fieldOf(value is String ? value : null, format);
+
+  final options = info.choicesIn(ctx.state);
+  if (call['value'] case final String start) {
+    final value = start.trim();
+    if (!choices.any((choice) => choice.value == value)) {
+      throw CommandError('"value" must be one of the options, not "$value".');
+    }
+    ctx.state.applyDefault(name, value);
+  }
+
+  final labels = info.labels;
+  final value = ctx.state.valueOf<String>(name);
   ctx.page.add(
     RequiredField.of(
       ctx.state,
       name,
       child: KeyedSubtree(
         key: ctx.inputKey(name),
-        child: DropdownWidget(
-          label: label,
-          options: info.choicesIn(ctx.state),
-          value: ctx.state.valueOf<String>(name),
-          onChanged: (value) => ctx.change(name, value),
-        ),
+        child: search
+            ? SearchField(
+                label: label,
+                options: options,
+                labels: labels,
+                value: value,
+                onChanged: (value) => ctx.change(name, value),
+              )
+            : DropdownWidget(
+                label: label,
+                options: options,
+                labels: labels,
+                value: value,
+                onChanged: (value) => ctx.change(name, value),
+              ),
       ),
     ),
   );
+}
+
+/// The yes or no in parameter [key] of [call], as a bool.
+
+bool yesOrNo(Invocation call, String key) => switch (call[key]?.trim()) {
+  'yes' => true,
+  'no' || null => false,
+  final other => throw CommandError('"$key" must be yes or no, not "$other".'),
+};
+
+/// An option of a dropdown written `value | label=Text | key=value`: the
+/// value saved, the text shown and fields that go with it.
+
+Choice _choice(String item, [Condition? when]) {
+  final (:text, :fields) = parseItemFields(item);
+  final label = fields.remove('label');
+  return Choice(text, when, label, fields);
 }
 
 /// The options of a dropdown. With a [parent], options are grouped under
@@ -194,7 +271,7 @@ List<Choice> _dropdownChoices(
         '"%% Dropdown-Begin" and "%% Dropdown-End".',
       );
     }
-    return [for (final option in options) Choice(option)];
+    return [for (final option in options) _choice(option)];
   }
 
   if (parent == name) {
@@ -211,7 +288,7 @@ List<Choice> _dropdownChoices(
   }
   return [
     for (final (:group, :item) in items)
-      Choice(
+      _choice(
         item,
         group == null ? null : Comparison(parent, Comparator.equal, [group]),
       ),
@@ -291,6 +368,123 @@ void _renderTime(CommandContext ctx, Invocation call) {
   );
 }
 
+/// A number typed in, kept as the text typed. The output gives it as a
+/// number: a whole number for `type=integer`. A number that is not whole,
+/// or outside `min` and `max`, is a problem that stops a button saving.
+
+void _renderNumber(CommandContext ctx, Invocation call) {
+  final name = call.identifier('name');
+  final label = call['label'];
+  final min = call.number('min');
+  final max = call.number('max');
+  final step = call.positiveNumber('step')!;
+  final spinner = yesOrNo(call, 'spinner');
+  final integer = switch (call['type']!.trim()) {
+    'integer' => true,
+    'decimal' => false,
+    final other => throw CommandError(
+      '"type" must be integer or decimal, not "$other".',
+    ),
+  };
+  if (min != null && max != null && max < min) {
+    throw const CommandError('"max" must not be less than "min".');
+  }
+
+  String? check(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
+    final number = double.tryParse(trimmed);
+    final what = label ?? name;
+    if (number == null || !number.isFinite) return '$what must be a number.';
+    if (integer && number != number.roundToDouble()) {
+      return '$what must be a whole number.';
+    }
+    if (min != null && number < min) {
+      return '$what must be at least ${formatNumber(min)}.';
+    }
+    if (max != null && number > max) {
+      return '$what must be at most ${formatNumber(max)}.';
+    }
+    return null;
+  }
+
+  final info = ctx.registerInput(
+    name,
+    InputType.number,
+    initial: '',
+    label: label,
+  );
+  info
+    ..toResponse = (value, _) {
+      final number = double.tryParse('${value ?? ''}'.trim());
+      if (number == null || !number.isFinite) return null;
+      return integer && number == number.roundToDouble()
+          ? number.toInt()
+          : number;
+    }
+    ..problem = (value) => check('${value ?? ''}');
+
+  // A starting value, which may be picked at random, as `{random:1-25}`.
+
+  if (call['value'] case final String text) {
+    final template = ValueTemplate(text);
+    if (template.names.isNotEmpty) {
+      throw const CommandError(
+        'A starting "value" cannot refer to other inputs; give a number or '
+        '{random:low-high}.',
+      );
+    }
+    final start = template.render(ctx.state).trim();
+    if (double.tryParse(start) == null) {
+      throw CommandError('"value" must be a number, not "$text".');
+    }
+    ctx.state.applyDefault(name, start);
+  }
+
+  ctx.page.add(
+    RequiredField.of(
+      ctx.state,
+      name,
+      child: NumberField(
+        label: label,
+        value: ctx.state.valueOf<String>(name) ?? '',
+        decimal: !integer,
+        step: step,
+        min: min,
+        max: max,
+        spinner: spinner,
+        check: check,
+        onChanged: (value) => ctx.update(name, value, always: false),
+      ),
+    ),
+  );
+}
+
+/// A place: found by the device, or typed in as latitude and longitude.
+
+void _renderLocation(CommandContext ctx, Invocation call) {
+  final name = call.identifier('name');
+  final label = call['label'];
+  ctx.registerInput(name, InputType.location, label: label);
+  ctx.page.add(
+    RequiredField.of(
+      ctx.state,
+      name,
+      child: LocationField(
+        label: label,
+        value: ctx.state.valueOf<LocationValue>(name),
+        onChanged: (value) => ctx.update(name, value),
+      ),
+    ),
+  );
+}
+
+/// Text written as one of the [textFormats], such as the distinct items of
+/// a list for `unique`.
+
+String? _textFormat(Object? value, String format, ConditionScope _) =>
+    formatText(valueText(value), format);
+
 /// A value worked out by `%% Set` rules rather than asked for. It shows
 /// nothing, and is in the output like any answer.
 
@@ -304,7 +498,27 @@ void _renderVariable(CommandContext ctx, Invocation call) {
     name,
     InputType.variable,
     initial: call['value'] ?? '',
-  );
+  )..format = _textFormat;
+
+  // A value worked out afresh from other answers whenever it is read, as
+  // a calculation of a Survey123 form is.
+
+  if (call['calculate'] case final String text) {
+    if (call['value'] != null) {
+      throw const CommandError(
+        'Give a variable either a starting "value" or a "calculate", not '
+        'both.',
+      );
+    }
+    final template = ValueTemplate(text);
+    if (template.names.contains(name)) {
+      throw CommandError('"$name" cannot be worked out from itself.');
+    }
+    ctx.requireInputs(template.names);
+    info
+      ..compute = template.render
+      ..dependsOn = template.names;
+  }
 
   // A value kept only for the survey's own use, such as one the app gives
   // for conditions to test, is left out of the answers.

@@ -41,11 +41,16 @@ class RadioGroupField extends StatelessWidget {
   final String? selectedValue;
   final ValueChanged<String?> onChanged;
 
+  /// Whether the options are laid out side by side, wrapping as needed.
+
+  final bool horizontal;
+
   const RadioGroupField({
     super.key,
     required this.options,
     required this.selectedValue,
     required this.onChanged,
+    this.horizontal = false,
   });
 
   @override
@@ -54,6 +59,7 @@ class RadioGroupField extends StatelessWidget {
       groupValue: selectedValue,
       onChanged: onChanged,
       child: OptionList(
+        horizontal: horizontal,
         rows: [
           for (final option in options)
             OptionRow(

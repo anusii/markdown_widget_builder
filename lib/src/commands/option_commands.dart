@@ -31,6 +31,8 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/commands/input_commands.dart'
+    show yesOrNo;
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/model/group_option.dart';
 import 'package:markdown_widget_builder/src/model/input_info.dart';
@@ -44,6 +46,8 @@ const List<ParamSpec> _optionParams = [
   ParamSpec('value', required: true),
   ParamSpec('label'),
   ParamSpec('hidden'),
+  ParamSpec('checked', fallback: 'no'),
+  ParamSpec('horizontal', fallback: 'no'),
 ];
 
 /// Radio buttons and checkboxes. Each command adds one option; consecutive
@@ -85,10 +89,29 @@ void _addOption(CommandContext ctx, Invocation call, InputType type) {
 
   ctx.page.addToGroup(
     '${type.command}:$name',
-    GroupOption(value: value, label: call['label'] ?? value),
-    (options) => type == InputType.radio
-        ? _radioGroup(ctx, name, options)
-        : _checkboxGroup(ctx, name, options),
+    GroupOption(
+      value: value,
+      label: call['label'] ?? value,
+      checked: yesOrNo(call, 'checked'),
+      horizontal: yesOrNo(call, 'horizontal'),
+    ),
+    (options) {
+      // Options marked `checked=yes` are the answer to begin with.
+
+      final checked = [
+        for (final option in options)
+          if (option.checked) option.value,
+      ];
+      if (checked.isNotEmpty) {
+        ctx.state.applyDefault(
+          name,
+          type == InputType.radio ? checked.first : checked.toSet(),
+        );
+      }
+      return type == InputType.radio
+          ? _radioGroup(ctx, name, options)
+          : _checkboxGroup(ctx, name, options);
+    },
   );
 }
 
@@ -100,6 +123,7 @@ Widget _radioGroup(CommandContext ctx, String name, List<GroupOption> options) {
       key: ctx.inputKey(name),
       options: options,
       selectedValue: ctx.state.valueOf<String>(name),
+      horizontal: options.any((option) => option.horizontal),
       onChanged: (selected) => ctx.change(name, selected),
     ),
   );
@@ -117,6 +141,7 @@ Widget _checkboxGroup(
       key: ctx.inputKey(name),
       options: options,
       selectedValues: ctx.state.valueOf<Set<String>>(name)!,
+      horizontal: options.any((option) => option.horizontal),
       onChanged: (selected) => ctx.change(name, selected),
     ),
   );

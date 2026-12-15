@@ -44,6 +44,11 @@ class DropdownWidget extends StatelessWidget {
 
   final String? label;
   final List<String> options;
+
+  /// The text shown for options that are not shown as their value.
+
+  final Map<String, String> labels;
+
   final String? value;
   final ValueChanged<String?> onChanged;
 
@@ -51,6 +56,7 @@ class DropdownWidget extends StatelessWidget {
     super.key,
     this.label,
     required this.options,
+    this.labels = const {},
     this.value,
     required this.onChanged,
   });
@@ -83,7 +89,10 @@ class DropdownWidget extends StatelessWidget {
               for (final option in options)
                 DropdownMenuItem<String>(
                   value: option,
-                  child: Text(option, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    labels[option] ?? option,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
             onChanged: onChanged,

@@ -50,7 +50,16 @@ enum InputType {
 
   /// The state of a countdown timer, so that it carries on when the survey
   /// is shown again.
-  timer('Timer');
+  timer('Timer'),
+
+  /// A number typed in, kept as the text typed until it is output.
+  number('Number'),
+
+  /// A place on the earth: latitude and longitude, from the device or typed.
+  location('Location'),
+
+  /// Records of the same questions, each answered on its own.
+  repeat('Repeat');
 
   const InputType(this.command, {this.needsInteraction = false});
 

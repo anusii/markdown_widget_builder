@@ -28,23 +28,49 @@
 
 library;
 
+import 'dart:math' show Random;
+
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 
 // `{name}`, where name is a valid input name, optionally followed by
-// `:format`, a way of writing the value that its input offers, and by
+// `:format`, a way of writing the value that its input offers, which may
+// take an argument in brackets, as `{records:list(species)}`, and by
 // `|fallback`, the text to give when the value is empty.
 
 final RegExp _reference = RegExp(
-  r'\{([\p{L}\p{N}_.\-]+)(?::([\p{L}\p{N}_\-]+))?(?:\|([^{}]*))?\}',
+  r'\{([\p{L}\p{N}_.\-]+)(?::([\p{L}\p{N}_\-]+(?:\([^(){}|]*\))?))?'
+  r'(?:\|([^{}]*))?\}',
   unicode: true,
 );
 
 /// Names that stand for the moment the value is worked out rather than for
-/// an input: `{today}` is the date as YYYY-MM-DD and `{now}` the time as
-/// HH:MM:SS. No input may be named after them.
+/// an input: `{today}` is the date as YYYY-MM-DD, `{now}` the time as
+/// HH:MM:SS and `{random:1-25}` a whole number picked at random from 1 to
+/// 25. No input may be named after them.
 
-const Set<String> builtInValues = {'today', 'now'};
+const Set<String> builtInValues = {'today', 'now', 'random'};
+
+final Random _random = Random();
+
+/// A whole number picked at random from the range in [format], written
+/// `low-high`, such as `1-25`; from 1 to 100 when no range is given.
+
+String randomIn(String? format) {
+  final match = RegExp(r'^(\d+)-(\d+)$').firstMatch(format ?? '');
+  var low = 1;
+  var high = 100;
+  if (match != null) {
+    low = int.parse(match.group(1)!);
+    high = int.parse(match.group(2)!);
+  }
+  if (high < low) (low, high) = (high, low);
+  return '${low + _random.nextInt(high - low + 1)}';
+}
+
+/// Whether [format] is a range `{random}` can take, such as `1-25`.
+
+bool isRandomRange(String format) => RegExp(r'^\d+-\d+$').hasMatch(format);
 
 /// Text in which each `{name}` stands for the current value of that input,
 /// or, for `{today}` and `{now}`, for the date or time.
@@ -104,6 +130,7 @@ class ValueTemplate {
       final text = switch (name) {
         'today' => formatDate(moment),
         'now' => timeOf(moment),
+        'random' => randomIn(format),
         _ when format != null =>
           scope.format(name, format) ?? valueText(scope.activeValue(name)),
         _ => valueText(scope.activeValue(name)),

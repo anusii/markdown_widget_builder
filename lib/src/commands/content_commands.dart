@@ -109,8 +109,26 @@ final List<CommandDefinition> contentCommands = [
     params: [ParamSpec('size')],
     render: _renderSpacer,
   ),
-  CommandDefinition('PageBreak', render: (ctx, call) => ctx.page.pageBreak()),
+  const CommandDefinition(
+    'PageBreak',
+    params: [ParamSpec('when')],
+    render: _renderPageBreak,
+  ),
 ];
+
+/// A new page, shown only while `when` holds, if given: a page that is not
+/// needed for the answers given is skipped.
+
+void _renderPageBreak(CommandContext ctx, Invocation call) {
+  final when = call.condition('when');
+  if (when == null) {
+    ctx.page.pageBreak();
+    return;
+  }
+  ctx.requireInputs(when.names);
+  final state = ctx.state;
+  ctx.page.pageBreak(isShown: () => when.holds(state));
+}
 
 /// The file name in `file`. It may not contain a line break, which is what
 /// `\n` in a Windows-style path such as `photos\new.jpg` becomes.

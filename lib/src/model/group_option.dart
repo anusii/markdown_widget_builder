@@ -39,5 +39,18 @@ class GroupOption {
 
   final String label;
 
-  const GroupOption({required this.value, required this.label});
+  /// Whether the option is chosen (or ticked) to begin with.
+
+  final bool checked;
+
+  /// Whether the options of the group are laid out side by side.
+
+  final bool horizontal;
+
+  const GroupOption({
+    required this.value,
+    required this.label,
+    this.checked = false,
+    this.horizontal = false,
+  });
 }

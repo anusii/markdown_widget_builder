@@ -38,6 +38,7 @@ import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/named_list.dart';
+import 'package:markdown_widget_builder/src/model/repeat_value.dart';
 
 /// Everything a survey remembers between rebuilds: the answers, and what the
 /// latest parse found (inputs, sections, rules and required inputs).
@@ -52,6 +53,25 @@ import 'package:markdown_widget_builder/src/model/named_list.dart';
 /// the parse found; see [update].
 
 class SurveyState implements ConditionScope {
+  /// A survey, or with [outer] one record of a `%% Repeat` in [outer].
+
+  SurveyState({this.outer});
+
+  /// For a record of a `%% Repeat`, the survey holding it. A name the
+  /// record does not declare is looked up there, so that a question in a
+  /// record may depend on an answer outside it, such as the site.
+
+  final SurveyState? outer;
+
+  // For a record, tells the survey holding it that an answer in the record
+  // changed. Returns whether that needs the survey to be rebuilt.
+
+  bool Function()? _onRecordChanged;
+
+  // Numbers the records this survey makes, so that each has its own widgets.
+
+  int _nextRecordId = 0;
+
   // Answers keyed by input name; see `input_value.dart` for their types.
 
   final Map<String, Object?> _values = {};
@@ -59,6 +79,19 @@ class SurveyState implements ConditionScope {
   // Inputs the user (or a rule) has changed at least once.
 
   final Set<String> _touched = {};
+
+  /// Whether the user, or a rule they set off, has changed any answer.
+
+  bool get isTouched => _touched.isNotEmpty || _preset.isNotEmpty;
+
+  // Inputs whose default has been given, which is done only once.
+
+  final Set<String> _defaulted = {};
+
+  // Inputs whose answers are shown elsewhere, as in a note or the title of
+  // a record, so that a change to them must rebuild the survey.
+
+  final Set<String> _watched = {};
 
   // Every input in the document and its type, found before rendering so
   // that commands may refer to inputs written further down.
@@ -140,7 +173,7 @@ class SurveyState implements ConditionScope {
     for (final name in [..._given.keys]) {
       final info = _inputs[name];
       if (info == null) continue;
-      final read = valueFromResponse(info.type, _given.remove(name));
+      final read = _read(name, info.type, _given.remove(name));
       if (read == null || !_assign(name, read.value)) continue;
       _touched.add(name);
       invalidNames.remove(name);
@@ -154,6 +187,7 @@ class SurveyState implements ConditionScope {
 
   void beginParse() {
     requiredNames.clear();
+    _watched.clear();
     _declared.clear();
     _inputs.clear();
     _sections.clear();
@@ -228,15 +262,60 @@ class SurveyState implements ConditionScope {
     if (!_preset.containsKey(name)) return;
     final response = _preset.remove(name);
     if (_values.containsKey(name)) return;
-    final read = valueFromResponse(type, response);
+    final read = _read(name, type, response);
     if (read == null) return;
     _values[name] = read.value;
     _touched.add(name);
   }
 
-  /// The type of input [name] if the document contains it, rendered or not.
+  /// The value input [name] of [type] holds when given [response], an
+  /// answer as the output writes it, or null when it cannot be read. The
+  /// records of a repeat each become a survey state of their own.
 
-  InputType? declaredType(String name) => _declared[name];
+  ({Object? value})? _read(String name, InputType type, Object? response) {
+    if (type != InputType.repeat) return valueFromResponse(type, response);
+    if (response == null || response is String && response.trim().isEmpty) {
+      return (value: null);
+    }
+    if (response is! List) return null;
+    return (
+      value: RepeatValue([
+        for (final each in response)
+          if (each is Map) newRecord(name, Map<String, Object?>.from(each)),
+      ]),
+    );
+  }
+
+  /// A record of the `%% Repeat` [name], starting with the answers in
+  /// [preset], if any. Its changes are passed on to this survey.
+
+  RepeatRecord newRecord(String name, [Map<String, Object?>? preset]) {
+    final state = SurveyState(outer: this);
+    if (preset != null) state.preset(preset);
+    state._onRecordChanged = () => _recordChanged(name);
+    return RepeatRecord(_nextRecordId++, state);
+  }
+
+  /// The type of input [name] if the document contains it, rendered or not.
+  /// A record looks for an input it does not have in the survey holding it.
+
+  InputType? declaredType(String name) =>
+      _declared[name] ?? outer?.declaredType(name);
+
+  /// Gives input [name] the [value] it starts with, as `value=` or
+  /// `checked=yes` asks, unless it already holds an answer. A default is
+  /// given only once, so that the user may clear it.
+
+  void applyDefault(String name, Object? value) {
+    if (!_defaulted.add(name)) return;
+    if (_touched.contains(name) || responseOf(_values[name]) != null) return;
+    _values[name] = value;
+  }
+
+  /// Notes that the answers to [names] are shown, as in a note, so that a
+  /// change to any of them rebuilds the survey.
+
+  void watch(Iterable<String> names) => _watched.addAll(names);
 
   /// Names of all inputs in the document.
 
@@ -305,12 +384,25 @@ class SurveyState implements ConditionScope {
 
   void addRule(SetRule rule) => _rules.add(rule);
 
-  @override
-  Object? activeValue(String name) => isInactive(name) ? null : _values[name];
+  /// Whether this survey answers [name] itself, rather than a record
+  /// leaving it to the survey holding it.
+
+  bool _owns(String name) =>
+      outer == null || _declared.containsKey(name) || _inputs.containsKey(name);
 
   @override
-  String? format(String name, String format) =>
-      _inputs[name]?.format?.call(activeValue(name), format, this);
+  Object? activeValue(String name) {
+    if (!_owns(name)) return outer!.activeValue(name);
+    if (isInactive(name)) return null;
+    final compute = _inputs[name]?.compute;
+    return compute == null ? _values[name] : compute(this);
+  }
+
+  @override
+  String? format(String name, String format) {
+    if (!_owns(name)) return outer!.format(name, format);
+    return _inputs[name]?.format?.call(activeValue(name), format, this);
+  }
 
   // Changes.
 
@@ -329,8 +421,37 @@ class SurveyState implements ConditionScope {
     if (!_assign(name, value)) return clearedError;
 
     final changed = _react(name);
+    final outerNeedsRebuild = _onRecordChanged?.call() ?? false;
     onChanged?.call();
-    return clearedError || changed.isNotEmpty || _isWatched(name);
+    return clearedError ||
+        changed.isNotEmpty ||
+        _isWatched(name) ||
+        outerNeedsRebuild;
+  }
+
+  /// An answer in a record of the repeat [name] changed: applies what
+  /// follows from it here, and passes the change on. Returns whether the
+  /// survey must be rebuilt.
+
+  bool _recordChanged(String name) {
+    _touched.add(name);
+    final changed = _react(name);
+    final outerNeedsRebuild = _onRecordChanged?.call() ?? false;
+    onChanged?.call();
+    return changed.isNotEmpty || _isWatched(name) || outerNeedsRebuild;
+  }
+
+  /// Applies, in a record, what follows from a change to input [name] of
+  /// the survey holding it. Returns the names of the inputs changed.
+
+  Set<String> _reactToOuter(String name) => _owns(name) ? {} : _react(name);
+
+  /// The records of every repeat, for passing changes on.
+
+  Iterable<RepeatRecord> get _records sync* {
+    for (final value in _values.values) {
+      if (value is RepeatValue) yield* value.records;
+    }
   }
 
   /// Stores [value] and returns whether it differs from the old value.
@@ -377,16 +498,45 @@ class SurveyState implements ConditionScope {
         final pruned = info.prune(_values[input], this);
         if (pruned != null) set(input, pruned.value, byRule: false);
       }
+
+      // Records may depend on the answer too, as a list of trees on the
+      // site; a record that changes changes its repeat.
+
+      for (final MapEntry(key: input, value: value) in [..._values.entries]) {
+        if (value is! RepeatValue || input == name) continue;
+        var recordChanged = false;
+        for (final record in value.records) {
+          if (record.state._reactToOuter(name).isNotEmpty) {
+            recordChanged = true;
+          }
+        }
+        if (recordChanged && updated.add(input)) queue.add(input);
+      }
     }
     return updated;
   }
 
   /// Whether a section, rule or list of options depends on input [name].
 
-  bool _isWatched(String name) =>
-      _sections.dependOn(name) ||
-      _rules.any((rule) => rule.triggers.contains(name)) ||
-      _inputs.values.any((info) => info.choicesDependOn(name));
+  ///
+  /// A value worked out from [name], as `%% Variable(calculate=...)` is,
+  /// changes with it, so what depends on that value counts too.
+
+  bool _isWatched(String name) {
+    final names = {
+      name,
+      for (final MapEntry(key: input, value: info) in _inputs.entries)
+        if (info.dependsOn.contains(name)) input,
+    };
+    return names.any(
+          (name) =>
+              _watched.contains(name) ||
+              _sections.dependOn(name) ||
+              _rules.any((rule) => rule.triggers.contains(name)) ||
+              _inputs.values.any((info) => info.choicesDependOn(name)),
+        ) ||
+        _records.any((record) => record.state._isWatched(name));
+  }
 
   // Answers.
 
@@ -465,7 +615,7 @@ class SurveyState implements ConditionScope {
     final responses = <String, dynamic>{};
     for (final MapEntry(key: name, value: info) in _inputs.entries) {
       if (isInactive(name)) continue;
-      final value = _values[name];
+      final value = info.compute?.call(this) ?? _values[name];
       final response = info.toResponse == null
           ? responseOf(value)
           : info.toResponse!(value, this);

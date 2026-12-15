@@ -281,6 +281,14 @@ typedef NestedParser = List<List<Widget>> Function(
   bool inRow,
 });
 
+/// Parses [content] as one record of a `%% Repeat`, answered in [state],
+/// and returns its pages.
+
+typedef RecordParser = List<List<Widget>> Function(
+  String content,
+  SurveyState state,
+);
+
 /// What a command can see and do while it is rendered.
 
 class CommandContext {
@@ -316,6 +324,10 @@ class CommandContext {
 
   final NestedParser parseNested;
 
+  /// Parses the body of a `%% Repeat` for one of its records.
+
+  final RecordParser parseRecord;
+
   bool _stopped = false;
 
   CommandContext({
@@ -326,6 +338,7 @@ class CommandContext {
     required this.sectionPath,
     required this.page,
     required this.parseNested,
+    required this.parseRecord,
     this.isTopLevel = true,
     this.inRow = false,
   });

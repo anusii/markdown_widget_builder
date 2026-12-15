@@ -24,6 +24,7 @@ How would you rate your mood today?
 - [Inputs](#inputs)
 - [Linking Widgets](#linking-widgets)
 - [Lists and Tables](#lists-and-tables)
+- [Records](#records)
 - [Buttons](#buttons)
 - [Layout](#layout)
 - [Media](#media)
@@ -52,7 +53,19 @@ sudo apt install libmpv-dev mpv libgstreamer1.0-dev \
 Without them the Linux build fails or media does not play.
 `gstreamer1.0-plugins-good` lets GStreamer decode MP3 and other common
 formats. For other distributions, see the Linux notes of `media_kit` and
-`audioplayers`. Other platforms need nothing extra.
+`audioplayers`.
+
+[`Location`](#location) finds where the device is with `geolocator`, which
+needs the app to ask for the location:
+
+| Platform | Add                                                                                           |
+|----------|-----------------------------------------------------------------------------------------------|
+| Android  | `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` permissions in `AndroidManifest.xml`      |
+| iOS      | `NSLocationWhenInUseUsageDescription` in `ios/Runner/Info.plist`                              |
+| macOS    | `NSLocationUsageDescription` in `Info.plist`, and the entitlement `com.apple.security.personal-information.location` |
+
+Other platforms need nothing extra. Where the location cannot be found, it
+may still be typed in.
 
 Save a survey as `assets/survey.md` and list it under `flutter: assets:` in
 your app's `pubspec.yaml`:
@@ -226,7 +239,9 @@ the reason, where it was written:
 | [`InputML`](#inputml)         | Multi-line text box                   |
 | [`Calendar`](#calendar)       | Date picker                           |
 | [`Time`](#time)               | Time of day, with a "now" button      |
-| [`Dropdown`](#dropdown)       | Dropdown list                         |
+| [`Number`](#number)           | Number, checked as it is typed        |
+| [`Location`](#location)       | Latitude and longitude                |
+| [`Dropdown`](#dropdown)       | Dropdown list, searched if long       |
 | [`Slider`](#slider)           | Slider                                |
 | [`Radio`](#radio)             | Radio button (one choice)             |
 | [`Checkbox`](#checkbox)       | Checkbox (several choices)            |
@@ -237,17 +252,21 @@ the reason, where it was written:
 | [`Confirm`](#confirm)         | Ask before an answer changes          |
 | [`List`](#list)               | Items for a table, by another answer  |
 | [`Counts`](#counts)           | A table of counts                     |
+| [`Repeat`](#repeat)           | Records of the same questions         |
+| [`RepeatTable`](#repeattable) | A table of the records of a repeat    |
 | [`Button`](#button)           | Save, send, hand over or give answers |
 | [`Review`](#review)           | Answers to check before a button acts |
 | [`Popup`](#popup)             | Markdown in a dialog, e.g. help       |
 | [`Description`](#description) | Markdown in a grey box                |
+| [`Note`](#note)               | Markdown that shows answers           |
+| [`Group`](#group)             | Questions in a titled, coloured box   |
 | [`H1` to `H6`](#headings)     | Headings                              |
 | [`Align`](#align)             | Aligned text                          |
 | [`Row`](#row)                 | Widgets side by side                  |
 | [`Cell`](#cell)               | One part of a row, with its width     |
 | [`Spacer`](#spacer)           | Blank space, in a row or between rows |
 | [`EmptyLine`](#emptyline)     | Vertical space                        |
-| [`PageBreak`](#pagebreak)     | New page                              |
+| [`PageBreak`](#pagebreak)     | New page, shown when needed           |
 | [`Menu`](#menu)               | Menu of several surveys               |
 | [`Slot`](#slot)               | A widget of the app's own             |
 | [`Image`](#image)             | Image                                 |
@@ -337,6 +356,54 @@ Output: `"start_time": "07:32:00"` (HH:MM:SS). A time typed in has no
 seconds; one set to now keeps them until it is changed. An incomplete time
 counts as unanswered.
 
+### Number
+
+A box for a number. What is wrong with the number is said below the box as
+it is typed, and buttons that save or hand over the answers refuse until it
+is put right.
+
+```text
+%% Number(name, [label], [min], [max], [type], [step], [value], [spinner])
+```
+
+| Parameter | Default   | Meaning                                              |
+|-----------|-----------|------------------------------------------------------|
+| `name`    | —         | Name of the input                                    |
+| `label`   | None      | Text shown inside the box's border                   |
+| `min`     | None      | Lowest number allowed                                |
+| `max`     | None      | Highest number allowed                               |
+| `type`    | `integer` | `integer` for whole numbers, or `decimal`            |
+| `step`    | `1`       | How far the spinner's buttons move the number        |
+| `value`   | None      | Starting number, or `{random:1-25}` for one at random |
+| `spinner` | `no`      | `yes` for − and + buttons either side of the box     |
+
+```markdown
+%% Number(cover, label=Percent cover, max=100)
+%% Number(abundance, label=Abundance, min=0, spinner=yes)
+%% Number(wind, label=Wind speed (kph), type=decimal)
+```
+
+Output: `"cover": 45`, a number: whole for `integer`. A number outside
+`min` and `max`, or not whole for `integer`, is left out of the output.
+
+### Location
+
+A place on the earth, in decimal degrees: found by the device with the
+locate button, or typed in. Some platforms need the app to ask for the
+location; see [Quick Start](#quick-start).
+
+```text
+%% Location(name, [label])
+```
+
+```markdown
+%% Location(start_point, label=Transect start point)
+```
+
+Output: `"start_point": {"latitude": -35.2809, "longitude": 149.13,
+"accuracy": 5.0}`, with `altitude` and `accuracy` when the device gives
+them. `{start_point}` writes `latitude, longitude`.
+
 ### Dropdown
 
 A dropdown list. Its options go between `-Begin` and `-End`, one per line.
@@ -353,6 +420,8 @@ A dropdown list. Its options go between `-Begin` and `-End`, one per line.
 | `name`    | —       | Name of the input                                 |
 | `label`   | None    | Text shown inside the field's border              |
 | `parent`  | None    | Input whose answer decides the options; see below |
+| `value`   | None    | The option chosen to begin with                   |
+| `search`  | `no`    | `yes` to choose from a list searched as one types |
 
 ```markdown
 How do you usually travel to work?
@@ -365,6 +434,26 @@ How do you usually travel to work?
 ```
 
 Output: `"travel": "Public transport"`, the text of the chosen option.
+
+#### Option Labels and Fields
+
+An option may be saved as one value and shown as another, and carry
+fields, such as a code for a database, written after ` | ` as `key=value`.
+`label` is the text shown; `{name:key}` gives the field `key` of the option
+chosen, and `{name:label}` its text.
+
+```markdown
+%% Dropdown-Begin(trap, label=Trap, search=yes)
+- 0m-LC | label=0m – Cage 1 – Large | number=1 | type_id=7
+- 0m-Ell | label=0m – Elliott 1 | number=1 | type_id=3
+%% Dropdown-End
+
+%% Variable(trap_type_id, calculate={trap:type_id})
+```
+
+Output: `"trap": "0m-LC"`, `"trap_type_id": "7"`. A list of hundreds of
+sites or species is easier to choose from with `search=yes`, which opens a
+list that narrows as one types, matching the labels as well as the values.
 
 #### Cascading Dropdowns
 
@@ -446,6 +535,8 @@ with the same name form one question.
 | `value`   | —       | Saved in the output when this option is chosen |
 | `label`   | `value` | Text shown next to the option                  |
 | `hidden`  | None    | Id of a [hidden section](#hidden) to open      |
+| `checked` | `no`    | `yes` to choose the option to begin with       |
+| `horizontal` | `no` | `yes` to lay the options side by side          |
 
 ```markdown
 Do you smoke?
@@ -458,7 +549,13 @@ Do you smoke?
 A label that contains a comma must be quoted, as in the second line;
 otherwise the text after the comma would be read as the next parameter.
 When the value and label are the same, leave out the label:
-`%% Radio(smoker, No)`.
+`%% Radio(smoker, No)`. `horizontal=yes` on any option of the question
+lays them all out side by side, wrapping onto more lines as needed:
+
+```markdown
+%% Radio(sample, Yes, horizontal=yes)
+%% Radio(sample, No, checked=yes, horizontal=yes)
+```
 
 Output: `"smoker": "sometimes"`.
 
@@ -476,6 +573,7 @@ Which of these do you do each week?
 ```
 
 Output: `"exercise": ["run", "gym"]`. Left out if nothing is ticked.
+`checked=yes` ticks an option to begin with.
 
 ## Linking Widgets
 
@@ -505,6 +603,7 @@ tests the answers to one or more inputs, named by their names:
 | `notes contains "late"`    | The answer holds that text, whatever the case  |
 | `plot == {last_plot}`      | The answer is that of another input            |
 | `comments`                 | The input has an answer                        |
+| `traps:count < 16`         | Its answer written as `{traps:count}` is under 16 |
 | `not smoker == yes`        | The test after `not` fails                     |
 | `pet == yes and age >= 18` | Both tests hold                                |
 | `pet == dog or pet == cat` | Either test holds                              |
@@ -533,6 +632,10 @@ as `-2.5` and dates such as `2026-12-31` need none.
 - A value may refer to other inputs as `{name}`, alone or inside quotes, as
   a [`Set`](#set) value does, and is compared with what they hold at the
   time: `saved contains "{site}|{plot}"`.
+- `name:format` tests the answer as `{name:format}` writes it: for example
+  `records:distinct(trap) < 16` while fewer than 16 different traps are
+  recorded, or `species:taxon == Reptile` while the species chosen has the
+  field `taxon=Reptile`.
 - A condition may name inputs anywhere in the survey: above or below it, on
   any page.
 - An input in a closed section counts as unanswered. An unanswered input
@@ -669,8 +772,9 @@ lock the input: people may change what it filled in, until it runs again.
   when the rule runs. No input may be named `today` or `now`.
 - `{other|text}` gives `text` when `other` is unanswered or empty, as
   `{site|?}` does.
-- `{other:format}` writes an answer in another way. A table of
-  [counts](#counts) offers `rows`, `total` and `table`.
+- `{other:format}` writes an answer in another way; see
+  [Formats](#formats).
+- `{random:1-25}` is a whole number picked at random from 1 to 25.
 - In `{other}`, a number is written without a trailing `.0`, a date as
   YYYY-MM-DD and ticked options separated by `, `; an unanswered input gives
   nothing.
@@ -682,27 +786,62 @@ lock the input: people may change what it filled in, until it runs again.
 - A rule inside a closed section does not run. Otherwise it may be written
   anywhere.
 
+### Formats
+
+`{name:format}`, in a value, a note, a review or a condition, writes an
+answer in another way:
+
+| Input                          | Format          | Gives                                          |
+|--------------------------------|-----------------|------------------------------------------------|
+| `InputSL`, `InputML`, `Variable` | `unique`      | The distinct items of a list, A to Z, with commas |
+|                                | `lines`         | The same, one per line                         |
+|                                | `count`         | How many distinct items there are              |
+| `Dropdown`                     | `label`         | The text shown for the option chosen           |
+|                                | a field's key   | That field of the option chosen                |
+| `Counts`                       | `rows`, `total`, `table` | See [Counts](#counts)                 |
+| `Repeat`                       | `count`         | The number of records                          |
+|                                | `list(field)`   | The answers to `field`, in order, with commas  |
+|                                | `unique(field)` | The distinct answers, A to Z, with commas      |
+|                                | `distinct(field)` | How many distinct answers there are          |
+|                                | `sum(field)`    | The answers added up                           |
+
 ### Variable
 
 An answer the survey works out rather than asks, such as a code for a
-database. It shows nothing; `Set` rules fill it in, and it is in the output
-like any answer.
+database. It shows nothing; `Set` rules fill it in, or `calculate` works it
+out, and it is in the output like any answer.
 
 ```text
-%% Variable(name, [value], [output])
+%% Variable(name, [value], [output], [calculate])
 ```
 
-| Parameter | Default | Meaning                                |
-|-----------|---------|----------------------------------------|
-| `name`    | —       | Name of the input                      |
-| `value`   | None    | Value it starts with                   |
-| `output`  | `yes`   | `no` leaves it out of the output       |
+| Parameter   | Default | Meaning                                         |
+|-------------|---------|-------------------------------------------------|
+| `name`      | —       | Name of the input                               |
+| `value`     | None    | Value it starts with                            |
+| `output`    | `yes`   | `no` leaves it out of the output                |
+| `calculate` | None    | Worked out afresh from other answers, as `{name}` |
 
 ```markdown
 %% Variable(cloud_code, 99)
 %% Set(cloud_code, 1, cloud == Clear)
 %% Set(cloud_code, 2, cloud == Overcast)
 %% Set(cloud_code, 99, not cloud)
+```
+
+With `calculate`, the variable always holds what its value works out to
+from the answers as they stand, as a calculation of a Survey123 form does:
+it cannot get out of step, even with answers read back from an earlier
+session.
+
+```markdown
+%% Calendar(visit_date, label=Date)
+%% Variable(survey_date, calculate={visit_date})
+%% Variable(species_seen, output=no, calculate="{plot_1:list(species)}, {plot_2:list(species)}")
+
+%% Note-Begin
+**Species seen:** {species_seen:unique|none yet}
+%% Note-End
 ```
 
 A variable may also hold something only the app knows, such as what it has
@@ -826,6 +965,104 @@ Woodland:
   each count in bold and `–` where there is none. The table is empty when
   there are no counts, so `{birds:table|Nothing recorded}` gives the words
   instead.
+
+## Records
+
+### Repeat
+
+Records of the same questions, each answered on its own, such as one for
+each animal seen or each trap checked: the repeats of a Survey123 form. One
+record is shown at a time, in a box with its title, its number, buttons to
+go to the record before or after, and a button to delete it; *Add a record*
+adds another.
+
+```text
+%% Repeat-Begin(name, [label], [colour], [add])
+questions
+%% Repeat-End
+```
+
+| Parameter | Default        | Meaning                                         |
+|-----------|----------------|-------------------------------------------------|
+| `name`    | —              | Name of the input                               |
+| `label`   | `name`         | Title of each record; may show answers, as `{name}` |
+| `colour`  | None           | Background of the box, as `#rrggbb`             |
+| `add`     | `Add a record` | Text on the button that adds a record           |
+
+```markdown
+%% Dropdown-Begin(site, label=Site)
+- 100
+- 101
+%% Dropdown-End
+
+%% Repeat-Begin(stags, label=Stag: tree {tree}, colour=#fdf8e1)
+%% Dropdown-Begin(tree, label=Tree, parent=site, search=yes)
+100:
+- 100-1
+- 100-2
+101:
+- 101-1
+%% Dropdown-End
+%% Number(abundance, label=Abundance, spinner=yes)
+%% Show-Begin(abundance > 0)
+%% Time(emerged, label=Time of emergence)
+%% Show-End
+%% Repeat-End
+```
+
+- The questions of a record may be any inputs, sections, rows, rules and
+  notes, but not a page break. Their names belong to the record, so two
+  repeats may use the same names, and a name may be used again outside.
+- A condition, rule, option list or title in a record reads the record's
+  answers first, and the survey's for a name the record does not have, as
+  `site` above: a new site clears the trees chosen in every record.
+- A blank record is shown to begin with. Only records the user has filled
+  in are output; deleting a record that has answers asks first.
+- [Formats](#formats) such as `{stags:count}` and conditions such as
+  `stags:count < 3` read the records filled in.
+- What is wrong with a record, such as a [number](#number) too high, stops
+  `save`, `submit` and `callback` buttons, naming the record.
+
+Output: a list of the records' answers, in order:
+
+```json
+"stags": [
+  {"tree": "100-1", "abundance": 2, "emerged": "19:52:00"},
+  {"tree": "100-2", "abundance": 0}
+]
+```
+
+### RepeatTable
+
+The records of a repeat as a table, one row for each record filled in, as
+the summaries of Survey123 forms show them. Tapping a row shows that record.
+Each line of the body is a column: the name of a question of the records,
+followed by fields.
+
+```text
+%% RepeatTable-Begin(name, [empty])
+- field | heading=Heading | missing=text | width=1
+%% RepeatTable-End
+```
+
+| Parameter | Default                 | Meaning                         |
+|-----------|-------------------------|---------------------------------|
+| `name`    | —                       | Name of the repeat              |
+| `empty`   | `Nothing recorded yet.` | Shown when there are no records |
+
+| Field     | Default | Meaning                                       |
+|-----------|---------|-----------------------------------------------|
+| `heading` | `field` | Heading of the column                         |
+| `missing` | Empty   | Shown where the record has no answer          |
+| `width`   | `1`     | The share of the width, against the others    |
+
+```markdown
+%% RepeatTable-Begin(stags)
+- tree | heading=Tree | width=2
+- emerged | heading=Time | missing=None | width=2
+- abundance | heading=# | missing=0 | width=1
+%% RepeatTable-End
+```
 
 ## Buttons
 
@@ -962,6 +1199,63 @@ Over the **last 2 weeks**, how often have you been bothered by the
 following problems?
 %% Description-End
 ```
+
+### Note
+
+Markdown that shows answers as they change, written `{name}` as in a
+[review](#review), with any [format](#formats). It may stand plainly among
+the questions, or in a box that says something is wrong.
+
+```text
+%% Note-Begin([style])
+markdown
+%% Note-End
+```
+
+| Parameter | Default | Meaning                                    |
+|-----------|---------|--------------------------------------------|
+| `style`   | `plain` | `plain`, or a box: `info`, `warning`, `error` |
+
+```markdown
+%% Note-Begin
+**Traps checked:** {traps:unique(trap)|none yet}
+%% Note-End
+
+%% Show-Begin(traps:distinct(trap) < 16)
+%% Note-Begin(style=error)
+Have you checked all deployed traps?
+%% Note-End
+%% Show-End
+```
+
+### Group
+
+Questions in a box with a title bar, on a background colour if given, as
+the groups of a Survey123 form are. Tapping the title folds the box away
+and opens it again.
+
+```text
+%% Group-Begin([title], [colour], [collapsed])
+content
+%% Group-End
+```
+
+| Parameter   | Default | Meaning                                         |
+|-------------|---------|-------------------------------------------------|
+| `title`     | None    | Text of the title bar; may show answers, as `{name}` |
+| `colour`    | None    | Background, as `#rrggbb`; toned down in a dark theme |
+| `collapsed` | `no`    | `yes` to start folded away                      |
+
+```markdown
+%% Group-Begin(title=Site {site|?}: Mammal trapping, colour=#fefbe8)
+%% Number(elliotts, label=Elliotts deployed, value=10)
+%% Number(cages, label=Cages deployed, value=6)
+%% Group-End
+```
+
+Widgets in a group fill its width, as they do in a [cell](#cell). A group
+may hold anything but a page break, including rows, repeats and other
+groups.
 
 ### Headings
 
@@ -1139,7 +1433,16 @@ A line of vertical space. No parameters.
 ### PageBreak
 
 Starts a new page. *Previous*, *Next* and page-number buttons appear when
-there is more than one page; answers are kept when moving between pages.
+there is more than one page; answers are kept when moving between pages,
+and the new page is shown from its top.
+
+```text
+%% PageBreak([when])
+```
+
+| Parameter | Default | Meaning                                         |
+|-----------|---------|-------------------------------------------------|
+| `when`    | Always  | The [condition](#conditions) for showing the page |
 
 ```markdown
 %% InputSL(full_name)
@@ -1147,7 +1450,18 @@ there is more than one page; answers are kept when moving between pages.
 %% PageBreak
 
 %% Slider(mood, 0, 10)
+
+%% PageBreak(when=pet == yes)
+
+%% Show-Begin(pet == yes)
+%% InputSL(pet_name, label=Pet's name)
+%% Show-End
 ```
+
+A page whose condition does not hold is skipped, and its number is not
+shown. `when` decides only whether the page is shown: put its content in a
+[`Show`](#show) section with the same condition, as above, so that its
+inputs are neither checked nor output while it is skipped.
 
 ### Menu
 
@@ -1406,6 +1720,22 @@ MarkdownWidgetBuilder(
   rebuilt.
 - A value for an input the survey does not have waits until it has one.
 
+### Listing the Inputs
+
+`surveyFields` reads the inputs of a survey from its markdown without
+showing it, in document order, with the questions of each repeat: e.g. to
+lay out a table of the answers of many surveys.
+
+```dart
+for (final field in surveyFields(markdown)) {
+  print('${field.name} (${field.command}) ${field.fields}');
+}
+```
+
+Each `SurveyField` has the input's `name`, the `command` that makes it,
+its `label` and, for a repeat, the `fields` of its records. Variables with
+`output=no` are left out.
+
 ### Opening Menu Items
 
 ```dart
@@ -1562,7 +1892,10 @@ and rules can refer to it before it is rendered. The tests in `test/` show
 how to check a command.
 
 The survey state (`model/survey_state.dart`) holds the answers and works out
-everything that depends on them when asked: whether a section is open,
+everything that depends on them when asked. Each record of a repeat has a
+survey state of its own, whose `outer` is the state holding it: a name the
+record does not have is looked up there, and a change on either side is
+passed to the other. The state works out whether a section is open,
 which options a dropdown offers and what a rule fills in. A command declares
 how widgets relate (by linking a section, adding a rule or giving options a
 condition) and never changes another widget itself, so the links hold

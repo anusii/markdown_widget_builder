@@ -35,6 +35,8 @@ import 'package:markdown_widget_builder/src/constants/pkg.dart' as pkg;
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/parser/command_parser.dart';
+import 'package:markdown_widget_builder/src/parser/page_accumulator.dart'
+    show isPageShown;
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// Sets the media path inside the package.
@@ -47,7 +49,8 @@ void setMarkdownMediaPath(String newMediaPath) {
 ///
 /// Responses are kept for the lifetime of the widget, so they survive
 /// rebuilds and changes to [content]. Content split by `%% PageBreak` is shown
-/// one page at a time with a page navigation bar.
+/// one page at a time with a page navigation bar. A page that starts with
+/// `%% PageBreak(when=...)` is skipped while its condition does not hold.
 
 class MarkdownWidgetBuilder extends StatefulWidget {
   /// The markdown content containing custom commands to render.
@@ -165,7 +168,13 @@ class MarkdownWidgetBuilder extends StatefulWidget {
 class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
   final SurveyState _state = SurveyState();
 
+  // The page shown, counted among all pages, shown or not.
+
   int _currentPage = 0;
+
+  // The top of the survey, scrolled to on moving to another page.
+
+  final GlobalKey _top = GlobalKey();
 
   @override
   void initState() {
@@ -216,29 +225,42 @@ class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
     return pages.isEmpty ? [[]] : pages;
   }
 
-  void _goToPage(int index) => setState(() => _currentPage = index);
+  /// Shows page [index] of all pages, from its top.
 
-  /// Builds a navigation bar for moving between pages.
+  void _goToPage(int index) {
+    setState(() => _currentPage = index);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final top = _top.currentContext;
+      if (top != null && top.mounted) {
+        Scrollable.ensureVisible(
+          top,
+          duration: const Duration(milliseconds: 200),
+        );
+      }
+    });
+  }
 
-  Widget _buildPageNavBar(BuildContext context, int totalPages) {
+  /// Builds a navigation bar for moving between the pages [shown], given
+  /// by their positions among all pages.
+
+  Widget _buildPageNavBar(BuildContext context, List<int> shown) {
     final colours = Theme.of(context).colorScheme;
+    final at = shown.indexOf(_currentPage);
 
     final prevButton = TextButton(
-      onPressed: _currentPage > 0 ? () => _goToPage(_currentPage - 1) : null,
+      onPressed: at > 0 ? () => _goToPage(shown[at - 1]) : null,
       child: const Row(children: [Icon(Icons.chevron_left), Text('Previous')]),
     );
 
     final nextButton = TextButton(
-      onPressed: _currentPage < totalPages - 1
-          ? () => _goToPage(_currentPage + 1)
-          : null,
+      onPressed: at < shown.length - 1 ? () => _goToPage(shown[at + 1]) : null,
       child: const Row(children: [Text('Next'), Icon(Icons.chevron_right)]),
     );
 
-    final numberButtons = List.generate(totalPages, (index) {
-      final isSelected = index == _currentPage;
+    final numberButtons = List.generate(shown.length, (index) {
+      final isSelected = index == at;
       return TextButton(
-        onPressed: () => _goToPage(index),
+        onPressed: () => _goToPage(shown[index]),
         style: TextButton.styleFrom(
           backgroundColor: isSelected ? colours.primary : null,
           shape: const CircleBorder(),
@@ -293,12 +315,25 @@ class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
       });
     }
 
-    // The content may have changed and now have fewer pages.
+    // The content may have changed and now have fewer pages, and the
+    // answers may have hidden the page shown, when the nearest page before
+    // it is shown instead.
 
     _currentPage = _currentPage.clamp(0, pages.length - 1);
-    final showPagination = pages.length > 1;
+    final shown = [
+      for (var i = 0; i < pages.length; i++)
+        if (isPageShown(pages[i]) || i == 0) i,
+    ];
+    if (!shown.contains(_currentPage)) {
+      _currentPage = shown.lastWhere(
+        (index) => index < _currentPage,
+        orElse: () => shown.first,
+      );
+    }
+    final showPagination = shown.length > 1;
 
     final survey = Center(
+      key: _top,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -311,7 +346,7 @@ class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
             child: Column(children: pages[_currentPage]),
           ),
           if (showPagination) const SizedBox(height: 20),
-          if (showPagination) _buildPageNavBar(context, pages.length),
+          if (showPagination) _buildPageNavBar(context, shown),
         ],
       ),
     );

@@ -47,15 +47,19 @@ class ConditionFormatException implements Exception {
 /// condition  := and ('or' and)*
 /// and        := unary ('and' unary)*
 /// unary      := 'not' unary | '(' condition ')' | test
-/// test       := name
-///             | name ('==' | '!=' | '<' | '<=' | '>' | '>=') value
-///             | name 'in' '(' value (',' value)* ')'
-///             | name 'contains' value
+/// test       := input
+///             | input ('==' | '!=' | '<' | '<=' | '>' | '>=') value
+///             | input 'in' '(' value (',' value)* ')'
+///             | input 'contains' value
+/// input      := name | name ':' format
+/// format     := word | word '(' text ')'
 /// value      := word | "quoted text" | 'quoted text' | {name}
 /// ```
 ///
 /// A name or word holds letters, digits, `_`, `-` and `.`, so numbers such
-/// as `-2.5` and dates such as `2026-12-31` need no quotes. `and` binds more
+/// as `-2.5` and dates such as `2026-12-31` need no quotes. `name:format`
+/// tests the answer written as `{name:format}` writes it, such as
+/// `records:count` for the number of records of a repeat. `and` binds more
 /// tightly than `or`. A value may refer to other inputs as `{name}`, alone
 /// or within quoted text, and is compared with what they hold when the
 /// condition is tested.
@@ -139,6 +143,25 @@ List<_Token> _lex(String s) {
       while (i < s.length && _wordChar.hasMatch(s[i])) {
         i++;
       }
+
+      // A format of the input's answer, such as `records:count` or
+      // `records:distinct(trap)`, is part of the word.
+
+      if (i + 1 < s.length && s[i] == ':' && _wordChar.hasMatch(s[i + 1])) {
+        i++;
+        while (i < s.length && _wordChar.hasMatch(s[i])) {
+          i++;
+        }
+        if (i < s.length && s[i] == '(') {
+          final close = s.indexOf(')', i);
+          if (close < 0) {
+            throw const ConditionFormatException(
+              'Missing ")" after the format.',
+            );
+          }
+          i = close + 1;
+        }
+      }
       tokens.add(_Token(_Kind.word, s.substring(start, i)));
     } else {
       final two = i + 1 < s.length ? s.substring(i, i + 2) : '';
@@ -213,12 +236,14 @@ class _Parser {
       );
     }
     _pos++;
-    final name = token.text;
+    final colon = token.text.indexOf(':');
+    final name = colon < 0 ? token.text : token.text.substring(0, colon);
+    final format = colon < 0 ? null : token.text.substring(colon + 1);
 
     if (_next.kind == _Kind.op) {
       final op = _operators[_next.text]!;
       _pos++;
-      return Comparison(name, op, [_value(op.symbol)]);
+      return Comparison(name, op, [_value(op.symbol)], format: format);
     }
 
     if (_keyword('in')) {
@@ -228,14 +253,16 @@ class _Parser {
         values.add(_value(','));
       }
       _expect(_Kind.close, '")" to close the list after "in"');
-      return Comparison(name, Comparator.oneOf, values);
+      return Comparison(name, Comparator.oneOf, values, format: format);
     }
 
     if (_keyword('contains')) {
-      return Comparison(name, Comparator.contains, [_value('contains')]);
+      return Comparison(name, Comparator.contains, [
+        _value('contains'),
+      ], format: format);
     }
 
-    return Answered(name);
+    return Answered(name, format);
   }
 
   String _value(String after) {
