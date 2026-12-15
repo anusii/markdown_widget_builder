@@ -51,15 +51,41 @@ class RowCellScope extends InheritedWidget {
   bool updateShouldNotify(RowCellScope oldWidget) => width != oldWidget.width;
 }
 
+/// The fraction of the width that content takes on a page, set by the app
+/// through `MarkdownWidgetBuilder.contentWidthFactor`. Without one, content
+/// takes [contentWidthFactor].
+
+class ContentWidthScope extends InheritedWidget {
+  final double factor;
+
+  const ContentWidthScope({
+    super.key,
+    required this.factor,
+    required super.child,
+  });
+
+  /// The fraction of the width that content takes on a page.
+
+  static double factorOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ContentWidthScope>()?.factor ??
+      contentWidthFactor;
+
+  @override
+  bool updateShouldNotify(ContentWidthScope oldWidget) =>
+      factor != oldWidget.factor;
+}
+
 /// The fraction of the available width that a widget's content takes: all
-/// of it in a row cell, otherwise [contentWidthFactor].
+/// of it in a row cell, otherwise that of its [ContentWidthScope].
 
 double contentFactorOf(BuildContext context) =>
-    RowCellScope.maybeOf(context) == null ? contentWidthFactor : 1.0;
+    RowCellScope.maybeOf(context) == null
+    ? ContentWidthScope.factorOf(context)
+    : 1.0;
 
 /// The width in pixels of a widget's content: the width of its row cell,
-/// otherwise [contentWidthFactor] of the screen.
+/// otherwise that of its [ContentWidthScope] of the screen.
 
 double contentWidthOf(BuildContext context) =>
     RowCellScope.maybeOf(context)?.width ??
-    screenWidth(context) * contentWidthFactor;
+    screenWidth(context) * ContentWidthScope.factorOf(context);

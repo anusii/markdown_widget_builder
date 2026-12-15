@@ -25,6 +25,7 @@ class TestHost extends StatefulWidget {
   final SurveyState state;
   final void Function(Map<String, dynamic>)? onSubmit;
   final void Function(List<List<Widget>> pages)? onPages;
+  final Map<String, Widget> slots;
 
   const TestHost({
     super.key,
@@ -32,6 +33,7 @@ class TestHost extends StatefulWidget {
     required this.state,
     this.onSubmit,
     this.onPages,
+    this.slots = const {},
   });
 
   @override
@@ -49,6 +51,7 @@ class _TestHostState extends State<TestHost> {
         title: 'Test Survey',
         fullContent: widget.content,
         onSubmit: widget.onSubmit,
+        slots: widget.slots,
       ),
       rebuild: () => setState(() {}),
     ).parse();
@@ -63,6 +66,7 @@ Future<void> pump(
   SurveyState state, {
   void Function(Map<String, dynamic>)? onSubmit,
   void Function(List<List<Widget>> pages)? onPages,
+  Map<String, Widget> slots = const {},
 }) async {
   tester.view.physicalSize = const Size(1600, 4000);
   tester.view.devicePixelRatio = 1.0;
@@ -76,6 +80,7 @@ Future<void> pump(
             state: state,
             onSubmit: onSubmit,
             onPages: onPages,
+            slots: slots,
           ),
         ),
       ),

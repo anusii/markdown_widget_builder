@@ -50,12 +50,15 @@ class ConditionFormatException implements Exception {
 /// test       := name
 ///             | name ('==' | '!=' | '<' | '<=' | '>' | '>=') value
 ///             | name 'in' '(' value (',' value)* ')'
-/// value      := word | "quoted text" | 'quoted text'
+///             | name 'contains' value
+/// value      := word | "quoted text" | 'quoted text' | {name}
 /// ```
 ///
 /// A name or word holds letters, digits, `_`, `-` and `.`, so numbers such
 /// as `-2.5` and dates such as `2026-12-31` need no quotes. `and` binds more
-/// tightly than `or`.
+/// tightly than `or`. A value may refer to other inputs as `{name}`, alone
+/// or within quoted text, and is compared with what they hold when the
+/// condition is tested.
 ///
 /// Throws a [ConditionFormatException] describing the first problem found.
 
@@ -80,7 +83,7 @@ class _Token {
   String get shown => kind == _Kind.end ? 'the end' : '"$text"';
 }
 
-const Set<String> _keywords = {'and', 'or', 'not', 'in'};
+const Set<String> _keywords = {'and', 'or', 'not', 'in', 'contains'};
 
 final RegExp _wordChar = RegExp(r'[\p{L}\p{N}_.\-]', unicode: true);
 
@@ -123,6 +126,13 @@ List<_Token> _lex(String s) {
       final close = s.indexOf(c, i + 1);
       if (close < 0) throw ConditionFormatException('Missing closing $c.');
       tokens.add(_Token(_Kind.text, s.substring(i + 1, close)));
+      i = close + 1;
+    } else if (c == '{') {
+      // A reference to another input, kept whole to be worked out when the
+      // condition is tested.
+      final close = s.indexOf('}', i + 1);
+      if (close < 0) throw const ConditionFormatException('Missing closing }.');
+      tokens.add(_Token(_Kind.text, s.substring(i, close + 1)));
       i = close + 1;
     } else if (_wordChar.hasMatch(c)) {
       final start = i;
@@ -221,6 +231,10 @@ class _Parser {
       return Comparison(name, Comparator.oneOf, values);
     }
 
+    if (_keyword('contains')) {
+      return Comparison(name, Comparator.contains, [_value('contains')]);
+    }
+
     return Answered(name);
   }
 
@@ -232,7 +246,7 @@ class _Parser {
     if (!isValue) {
       throw ConditionFormatException(
         'Expected a value after "$after", not ${token.shown}. Quote a value '
-        'that contains spaces or is one of: and, or, not, in.',
+        'that contains spaces or is one of: and, or, not, in, contains.',
       );
     }
     _pos++;

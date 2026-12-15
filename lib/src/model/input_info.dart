@@ -29,6 +29,7 @@
 library;
 
 import 'package:markdown_widget_builder/src/logic/condition.dart';
+import 'package:markdown_widget_builder/src/model/counts_value.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 
@@ -62,6 +63,31 @@ class InputInfo {
   double? min;
   double? max;
 
+  /// Inputs whose change empties this input, as a change of study empties
+  /// a table of counts whose rows belong to the study. It is emptied to
+  /// [resetTo].
+
+  Set<String> resetOn = const {};
+  Object? resetTo;
+
+  /// The answer to write to the output for [value], when it is more than
+  /// the value itself, e.g. a table of counts with its columns. Null leaves
+  /// the input out.
+
+  Object? Function(Object? value, ConditionScope scope)? toResponse;
+
+  /// What is wrong with [value], if anything, beyond its being unanswered:
+  /// e.g. a row added to a table of counts with no count. Buttons that save
+  /// or hand over the answers refuse while any input has a problem.
+
+  String? Function(Object? value)? problem;
+
+  /// [value] written as [format] asks, as `{name:format}` in a value or a
+  /// review does, e.g. the total of a table of counts for `total`; null
+  /// when the input offers no such format.
+
+  String? Function(Object? value, String format, ConditionScope scope)? format;
+
   InputInfo(this.type, this.sectionPath, {this.label});
 
   /// Adds an option. Radio and checkbox options are added one at a time, as
@@ -81,6 +107,7 @@ class InputInfo {
   /// Whether the options offered change with the answer to input [name].
 
   bool choicesDependOn(String name) =>
+      resetOn.contains(name) ||
       _choices.any((c) => c.when?.names.contains(name) ?? false);
 
   /// The value this input takes from [text], or null when [text] is not a
@@ -106,6 +133,12 @@ class InputInfo {
   /// [scope], or null when nothing needs to change.
 
   ({Object? value})? prune(Object? current, ConditionScope scope) {
+    if (resetOn.isNotEmpty) {
+      final empty = current is CountsValue
+          ? current.isEmpty
+          : responseOf(current) == null;
+      return empty ? null : (value: resetTo);
+    }
     if (!_choices.any((c) => c.when != null)) return null;
     final offered = choicesIn(scope);
     return switch (current) {

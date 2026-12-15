@@ -64,3 +64,23 @@ List<({String? group, String item})> parseGroupedList(String text) {
 
 String _stripBullet(String line) =>
     line.startsWith('- ') ? line.substring(2).trim() : line;
+
+/// Splits a list item written `text | key=value | key=value` into its text
+/// and its fields. A part without `=` is added to the text, so a `|` in an
+/// item without fields is kept.
+
+({String text, Map<String, String> fields}) parseItemFields(String item) {
+  final parts = item.split(' | ');
+  final text = <String>[parts.first];
+  final fields = <String, String>{};
+  for (final part in parts.skip(1)) {
+    final equals = part.indexOf('=');
+    final key = equals < 0 ? '' : part.substring(0, equals).trim();
+    if (key.isEmpty || key.contains(' ')) {
+      text.add(part);
+    } else {
+      fields[key] = part.substring(equals + 1).trim();
+    }
+  }
+  return (text: text.join(' | ').trim(), fields: fields);
+}

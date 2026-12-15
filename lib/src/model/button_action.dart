@@ -39,17 +39,24 @@ enum ButtonAction {
 
   submit,
 
-  /// Pass the responses to the app's `onSubmit` function.
+  /// Pass the responses to the app's `onSubmit` function, or with a target,
+  /// to its `onAction` function.
 
-  callback;
+  callback,
 
-  /// Parses a button type: `save`, `submit` or `callback`. Returns null for
-  /// anything else.
+  /// Only give the answers the button lists, and then, with a target, tell
+  /// the app's `onAction` function.
+
+  set;
+
+  /// Parses a button type: `save`, `submit`, `callback` or `set`. Returns
+  /// null for anything else.
 
   static ButtonAction? parse(String text) => switch (text.trim()) {
     'save' => save,
     'submit' => submit,
     'callback' => callback,
+    'set' => set,
     _ => null,
   };
 }

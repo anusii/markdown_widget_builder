@@ -35,9 +35,11 @@ import 'package:markdown_widget_builder/src/logic/condition_parser.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
+import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/parser/page_accumulator.dart';
+import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
 
 /// A problem with a command, shown to the author next to its source.
 
@@ -385,4 +387,29 @@ class CommandContext {
     final clearedError = state.update(name, value);
     if (always || clearedError) rebuild();
   }
+
+  /// Stores a value chosen by the user, as [update] does, after asking any
+  /// `%% Confirm` question that guards input [name]. If the user thinks
+  /// better of it, the answer stays as it was and the input shows it again.
+
+  Future<void> change(String name, Object? value) async {
+    if (!sameValue(state.valueOf<Object?>(name), value)) {
+      for (final confirmation in state.confirmationsFor(name)) {
+        if (!context.mounted) return;
+        if (!await askToConfirm(context, confirmation)) {
+          state.revise(name);
+          rebuild();
+          return;
+        }
+      }
+    }
+    update(name, value);
+  }
+
+  /// A key for the widget of input [name] that changes when a change to it
+  /// is undone, so that a widget holding what was chosen shows the answer
+  /// again.
+
+  Key inputKey(String name) =>
+      ValueKey<String>('$name#${state.revisionOf(name)}');
 }

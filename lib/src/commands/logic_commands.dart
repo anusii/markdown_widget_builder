@@ -29,6 +29,9 @@
 library;
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/logic/assignment.dart';
+import 'package:markdown_widget_builder/src/logic/condition_parser.dart';
+import 'package:markdown_widget_builder/src/logic/confirmation.dart';
 import 'package:markdown_widget_builder/src/logic/set_rule.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
@@ -53,6 +56,18 @@ final List<CommandDefinition> logicCommands = [
     params: [ParamSpec('when', required: true)],
     parsesBody: true,
     render: _renderShow,
+  ),
+  const CommandDefinition(
+    'Confirm',
+    params: [
+      ParamSpec('name', required: true),
+      ParamSpec('message', required: true),
+      ParamSpec('when'),
+      ParamSpec('title'),
+      ParamSpec('yes'),
+      ParamSpec('no'),
+    ],
+    render: _renderConfirm,
   ),
   const CommandDefinition(
     'Set',
@@ -125,12 +140,91 @@ void _renderSet(CommandContext ctx, Invocation call) {
 /// when the rule runs.
 
 void _checkValue(InputType type, ValueTemplate value) {
-  if (valueFromText(type, value.source) != null) return;
-  final expected = type == InputType.slider
-      ? 'a number'
-      : 'a date written as YYYY-MM-DD, or "" to clear it';
-  throw CommandError(
-    'A rule cannot set %% ${type.command} to "${value.source}": '
-    'give $expected.',
+  final error = valueError(type, value);
+  if (error != null) throw CommandError(error);
+}
+
+/// Why [value], which refers to no input, cannot be given to an input of
+/// [type], or null when it can.
+
+String? valueError(InputType type, ValueTemplate value) {
+  if (!value.isLiteral || valueFromText(type, value.source) != null) {
+    return null;
+  }
+  final expected = switch (type) {
+    InputType.slider => 'a number',
+    InputType.time => 'a time written as HH:MM, {now}, or "" to clear it',
+    InputType.counts || InputType.timer => '"" to clear it',
+    _ => 'a date written as YYYY-MM-DD, {today}, or "" to clear it',
+  };
+  return 'A rule cannot set %% ${type.command} to "${value.source}": '
+      'give $expected.';
+}
+
+/// Checks the answers a button or timer gives when pressed: each must name
+/// an input, and a value that refers to no input must suit it.
+
+void checkAssignments(CommandContext ctx, List<Assignment> assignments) {
+  for (final each in assignments) {
+    ctx.requireInputs([each.name, ...each.names]);
+    final error = valueError(ctx.state.declaredType(each.name)!, each.value);
+    if (error != null) {
+      throw CommandError(error.replaceFirst('A rule cannot', 'Cannot'));
+    }
+  }
+}
+
+/// The question in the `confirm`, `when`, `title`, `yes` and `no`
+/// parameters of [call], or null when it has no `confirm`.
+
+/// The list of a button or timer block: the inputs it requires and the
+/// answers it gives. See [parseActionList].
+
+({List<String> required, List<Assignment> assignments}) actionListOf(
+  Invocation call,
+) {
+  try {
+    return parseActionList(call.body);
+  } on ConditionFormatException catch (e) {
+    throw CommandError('Invalid condition in the list: ${e.message}');
+  }
+}
+
+Confirmation? confirmationOf(
+  CommandContext ctx,
+  Invocation call, {
+  String message = 'confirm',
+  String title = 'Are you sure?',
+}) {
+  final text = call[message];
+  if (text == null) {
+    if (call['when'] != null) {
+      throw CommandError(
+        '"when" says when to ask; give the question in "$message".',
+      );
+    }
+    return null;
+  }
+  final when = call.condition('when');
+  if (when != null) ctx.requireInputs(when.names);
+  return Confirmation(
+    message: text,
+    when: when,
+    title: call['title'] ?? title,
+    yes: call['yes'] ?? 'Continue',
+    no: call['no'] ?? 'Cancel',
+    destructive: call['style']?.trim() == 'danger',
+  );
+}
+
+/// `%% Confirm`: a question asked before input `name` changes while `when`
+/// holds. If the user says no, the answer stays as it was.
+
+void _renderConfirm(CommandContext ctx, Invocation call) {
+  final name = call.identifier('name');
+  ctx.requireInputs([name]);
+  ctx.state.addConfirmation(
+    name,
+    confirmationOf(ctx, call, message: 'message', title: 'Change $name?')!,
   );
 }

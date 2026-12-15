@@ -28,6 +28,8 @@
 
 library;
 
+import 'package:flutter/widgets.dart' show Widget;
+
 /// Settings that apply to the whole survey and stay the same while it is
 /// parsed.
 
@@ -52,11 +54,23 @@ class SurveyConfig {
 
   final void Function(String title, String content)? onMenuItemSelected;
 
+  /// Widgets given by the app, keyed by the name `%% Slot(name)` shows them
+  /// under.
+
+  final Map<String, Widget> slots;
+
+  /// Called by `callback` and `set` buttons that name a `target`, with that
+  /// target and the responses.
+
+  final void Function(String action, Map<String, dynamic> responses)? onAction;
+
   const SurveyConfig({
     required this.title,
     required this.fullContent,
     this.submitUrl,
     this.onSubmit,
     this.onMenuItemSelected,
+    this.slots = const {},
+    this.onAction,
   });
 }

@@ -23,6 +23,7 @@ How would you rate your mood today?
 - [Command Index](#command-index)
 - [Inputs](#inputs)
 - [Linking Widgets](#linking-widgets)
+- [Lists and Tables](#lists-and-tables)
 - [Buttons](#buttons)
 - [Layout](#layout)
 - [Media](#media)
@@ -224,6 +225,7 @@ the reason, where it was written:
 | [`InputSL`](#inputsl)         | One-line text box                     |
 | [`InputML`](#inputml)         | Multi-line text box                   |
 | [`Calendar`](#calendar)       | Date picker                           |
+| [`Time`](#time)               | Time of day, with a "now" button      |
 | [`Dropdown`](#dropdown)       | Dropdown list                         |
 | [`Slider`](#slider)           | Slider                                |
 | [`Radio`](#radio)             | Radio button (one choice)             |
@@ -231,7 +233,13 @@ the reason, where it was written:
 | [`Show`](#show)               | Section shown while a condition holds |
 | [`Hidden`](#hidden)           | Section opened by linked options      |
 | [`Set`](#set)                 | Fill in an input from other answers   |
-| [`Button`](#button)           | Save, send or hand over the answers   |
+| [`Variable`](#variable)       | An answer worked out, not asked       |
+| [`Confirm`](#confirm)         | Ask before an answer changes          |
+| [`List`](#list)               | Items for a table, by another answer  |
+| [`Counts`](#counts)           | A table of counts                     |
+| [`Button`](#button)           | Save, send, hand over or give answers |
+| [`Review`](#review)           | Answers to check before a button acts |
+| [`Popup`](#popup)             | Markdown in a dialog, e.g. help       |
 | [`Description`](#description) | Markdown in a grey box                |
 | [`H1` to `H6`](#headings)     | Headings                              |
 | [`Align`](#align)             | Aligned text                          |
@@ -241,6 +249,7 @@ the reason, where it was written:
 | [`EmptyLine`](#emptyline)     | Vertical space                        |
 | [`PageBreak`](#pagebreak)     | New page                              |
 | [`Menu`](#menu)               | Menu of several surveys               |
+| [`Slot`](#slot)               | A widget of the app's own             |
 | [`Image`](#image)             | Image                                 |
 | [`Video`](#video)             | Video player                          |
 | [`Audio`](#audio)             | Audio player                          |
@@ -289,10 +298,11 @@ A date picker.
 %% Calendar(name, [label])
 ```
 
-| Parameter | Default | Meaning                              |
-|-----------|---------|--------------------------------------|
-| `name`    | —       | Name of the input                    |
-| `label`   | None    | Text shown inside the field's border |
+| Parameter | Default | Meaning                                |
+|-----------|---------|----------------------------------------|
+| `name`    | —       | Name of the input                      |
+| `label`   | None    | Text shown inside the field's border   |
+| `value`   | None    | Starting date: YYYY-MM-DD or `{today}` |
 
 ```markdown
 When did you last see a doctor?
@@ -301,6 +311,31 @@ When did you last see a doctor?
 ```
 
 Output: `"last_visit": "2026-11-30"` (YYYY-MM-DD).
+
+### Time
+
+A time of day on the 24 hour clock. Typed as four digits, which become
+HH:MM, or set to the present with the clock button.
+
+```text
+%% Time(name, [label], [date], [value])
+```
+
+| Parameter | Default | Meaning                                         |
+|-----------|---------|-------------------------------------------------|
+| `name`    | —       | Name of the input                               |
+| `label`   | None    | Text shown inside the field's border            |
+| `date`    | None    | A `Calendar` the clock button sets to today too |
+| `value`   | None    | Starting time: HH:MM or `{now}`                 |
+
+```markdown
+%% Calendar(visit_date, label=Date, value={today})
+%% Time(start_time, label=Start time, date=visit_date, value={now})
+```
+
+Output: `"start_time": "07:32:00"` (HH:MM:SS). A time typed in has no
+seconds; one set to now keeps them until it is changed. An incomplete time
+counts as unanswered.
 
 ### Dropdown
 
@@ -465,7 +500,10 @@ tests the answers to one or more inputs, named by their names:
 | `smoker == yes`            | The answer is `yes`                            |
 | `smoker != yes`            | The answer is not `yes`, or there is no answer |
 | `age >= 18`                | The answer is 18 or more; also `>`, `<`, `<=`  |
+| `start >= "12:00"`         | The time is noon or later                      |
 | `travel in (bus, train)`   | The answer is one of those listed              |
+| `notes contains "late"`    | The answer holds that text, whatever the case  |
+| `plot == {last_plot}`      | The answer is that of another input            |
 | `comments`                 | The input has an answer                        |
 | `not smoker == yes`        | The test after `not` fails                     |
 | `pet == yes and age >= 18` | Both tests hold                                |
@@ -486,9 +524,15 @@ as `-2.5` and dates such as `2026-12-31` need none.
 | `Checkbox`           | Whether options are ticked; see below        |
 | `Slider`             | A number                                     |
 | `Calendar`           | A date written as YYYY-MM-DD                 |
+| `Time`               | A time written as HH:MM or HH:MM:SS, quoted  |
+| `Counts`             | Answered while any count is above 0          |
 
-- For a checkbox group, `==` holds while that option is ticked, `!=` while
-  it is not, and `in` while any option listed is ticked.
+- For a checkbox group, `==` and `contains` hold while that option is
+  ticked, `!=` while it is not, and `in` while any option listed is ticked.
+  For a table of counts, `contains` holds while that row has a count.
+- A value may refer to other inputs as `{name}`, alone or inside quotes, as
+  a [`Set`](#set) value does, and is compared with what they hold at the
+  time: `saved contains "{site}|{plot}"`.
 - A condition may name inputs anywhere in the survey: above or below it, on
   any page.
 - An input in a closed section counts as unanswered. An unanswered input
@@ -621,6 +665,12 @@ lock the input: people may change what it filled in, until it runs again.
 | `Calendar`           | A date written as YYYY-MM-DD                       |
 
 - `""` clears the input; a slider cannot be cleared.
+- `{today}` is the date as YYYY-MM-DD and `{now}` the time as HH:MM:SS,
+  when the rule runs. No input may be named `today` or `now`.
+- `{other|text}` gives `text` when `other` is unanswered or empty, as
+  `{site|?}` does.
+- `{other:format}` writes an answer in another way. A table of
+  [counts](#counts) offers `rows`, `total` and `table`.
 - In `{other}`, a number is written without a trailing `.0`, a date as
   YYYY-MM-DD and ticked options separated by `, `; an unanswered input gives
   nothing.
@@ -631,6 +681,151 @@ lock the input: people may change what it filled in, until it runs again.
   cannot depend on the input it sets.
 - A rule inside a closed section does not run. Otherwise it may be written
   anywhere.
+
+### Variable
+
+An answer the survey works out rather than asks, such as a code for a
+database. It shows nothing; `Set` rules fill it in, and it is in the output
+like any answer.
+
+```text
+%% Variable(name, [value], [output])
+```
+
+| Parameter | Default | Meaning                                |
+|-----------|---------|----------------------------------------|
+| `name`    | —       | Name of the input                      |
+| `value`   | None    | Value it starts with                   |
+| `output`  | `yes`   | `no` leaves it out of the output       |
+
+```markdown
+%% Variable(cloud_code, 99)
+%% Set(cloud_code, 1, cloud == Clear)
+%% Set(cloud_code, 2, cloud == Overcast)
+%% Set(cloud_code, 99, not cloud)
+```
+
+A variable may also hold something only the app knows, such as what it has
+already saved, which the app gives in [`values`](#giving-values) for
+conditions to test:
+
+```markdown
+%% Variable(saved_plots, output=no)
+
+%% Show-Begin(saved_plots contains {plot})
+**This plot has already been saved.**
+%% Show-End
+```
+
+### Confirm
+
+A question asked before an answer changes. If the user says no, the answer
+stays as it was. It shows nothing.
+
+```text
+%% Confirm(name, message, [when], [title], [yes], [no])
+```
+
+| Parameter | Default        | Meaning                                |
+|-----------|----------------|----------------------------------------|
+| `name`    | —              | Input whose change is asked about      |
+| `message` | —              | The question                           |
+| `when`    | Always         | When to ask, checked before the change |
+| `title`   | `Change name?` | Heading of the dialog                  |
+| `yes`     | `Continue`     | Button that makes the change           |
+| `no`      | `Cancel`       | Button that keeps the answer           |
+
+```markdown
+%% Confirm(study, "Changing the study clears the counts. Continue?", birds, title=Change the study?)
+```
+
+It asks when a dropdown, radio button, checkbox or date is changed by the
+user, not when a rule or button changes the answer.
+
+## Lists and Tables
+
+### List
+
+Items written once, for a [`Counts`](#counts) table to use. It shows
+nothing. As with a [cascading dropdown](#cascading-dropdowns), the items may
+be grouped under the values of a `parent` input.
+
+```text
+%% List-Begin(name, [parent])
+- item | key=value | key=value
+%% List-End
+```
+
+| Parameter | Default | Meaning                                  |
+|-----------|---------|------------------------------------------|
+| `name`    | —       | Name other commands refer to the list by |
+| `parent`  | None    | Input whose answer decides the items     |
+
+An item may carry fields after ` | `, written `key=value`. A table copies
+the fields of its columns into its output, e.g. a code for each column.
+
+### Counts
+
+A table with a row for each item of one list and a column for each item of
+another, in which a count is entered for each cell. Rows may be added from
+a third list, searched as one types, or typed in.
+
+```text
+%% Counts(name, rows, columns, [add], ...)
+```
+
+| Parameter    | Default                   | Meaning                                   |
+|--------------|---------------------------|-------------------------------------------|
+| `name`       | —                         | Name of the input                         |
+| `rows`       | —                         | List of the rows the table always has     |
+| `columns`    | —                         | List of the columns                       |
+| `add`        | None                      | List of rows that may be added            |
+| `label`      | `Item`                    | Heading of the first column               |
+| `unit`       | `rows`                    | What a row is called in the summary       |
+| `warn`       | None                      | Counts above this are marked and listed   |
+| `warn_label` | `⚠ High counts:`          | Words before the counts listed            |
+| `arrows`     | Always                    | Condition for arrows that step each count |
+| `search`     | `Add a row from the list` | Heading of the search, with `add`         |
+| `other`      | None                      | Heading of a box to type a row in         |
+| `added`      | `Added rows`              | Heading above the rows added              |
+
+```markdown
+%% List-Begin(species, parent=site)
+Wetland:
+- Pacific Black Duck
+- Eurasian Coot
+Woodland:
+- Galah
+%% List-End
+
+%% List-Begin(bands)
+- <25m | id=5 | description=<25 m radius
+- >25m | id=6 | description=>25 m radius
+%% List-End
+
+%% Counts(birds, rows=species, columns=bands, label=Species, unit=spp, warn=50, other=Add another species)
+```
+
+```json
+"birds": {
+  "columns": [{"label": "<25m", "id": "5", "description": "<25 m radius"}, ...],
+  "added": ["Emu"],
+  "unlisted": ["Emu"],
+  "counts": [{"row": "Galah", "column": "<25m", "count": 3}]
+}
+```
+
+- `unlisted` holds the rows added that are on neither list, i.e. typed in.
+- When the parent of a list changes, the table is emptied.
+- A row added without a count stops `save`, `submit` and `callback`
+  buttons until it has one or is removed.
+- A *Data only* switch shows only the rows with a count.
+- In a value or a [review](#review), `{birds:rows}` is the number of rows
+  with a count, `{birds:total}` the sum of the counts, and `{birds:table}`
+  a markdown table of the rows with a count, in alphabetical order, with
+  each count in bold and `–` where there is none. The table is empty when
+  there are no counts, so `{birds:table|Nothing recorded}` gives the words
+  instead.
 
 ## Buttons
 
@@ -652,17 +847,27 @@ line:
 %% Button-End
 ```
 
-| Parameter | Default | Meaning                                |
-|-----------|---------|----------------------------------------|
-| `label`   | `Save`  | Text on the button                     |
-| `type`    | `save`  | `save`, `submit` or `callback`         |
-| `target`  | None    | File name for `save`; URL for `submit` |
+| Parameter | Default         | Meaning                                                                 |
+|-----------|-----------------|-------------------------------------------------------------------------|
+| `label`   | `Save`          | Text on the button                                                      |
+| `type`    | `save`          | `save`, `submit`, `callback` or `set`                                   |
+| `target`  | None            | File name for `save`; URL for `submit`; action for `callback` and `set` |
+| `confirm` | None            | A question to ask first                                                 |
+| `when`    | Always          | When to ask the question                                                |
+| `title`   | `Are you sure?` | Heading of the question                                                 |
+| `yes`     | `Continue`      | Button that goes ahead                                                  |
+| `no`      | `Cancel`        | Button that goes back                                                   |
+| `style`   | Raised          | `primary`, `secondary`, `success` or `danger`                           |
+| `mark`    | `yes`           | `no` hides *(Required)* on the inputs listed                            |
+| `review`  | None            | Name of a [`Review`](#review) to show before acting                     |
+| `message` | None            | Words shown once the button has acted; may use `{name}`                 |
 
-| Type       | Action                             | Without `target`         |
-|------------|------------------------------------|--------------------------|
-| `save`     | Saves the answers as a JSON file   | File named after `title` |
-| `submit`   | POSTs the answers to a URL as JSON | Uses `submitUrl`         |
-| `callback` | Passes the answers to `onSubmit`   | —                        |
+| Type       | Action                                                           | Without `target`         |
+|------------|------------------------------------------------------------------|--------------------------|
+| `save`     | Saves the answers as a JSON file                                 | File named after `title` |
+| `submit`   | POSTs the answers to a URL as JSON                               | Uses `submitUrl`         |
+| `callback` | Passes the answers to `onSubmit`, or with a target to `onAction` | —                        |
+| `set`      | Only gives the answers listed; with a target, tells `onAction`   | —                        |
 
 ```markdown
 %% Button(Save)
@@ -674,11 +879,70 @@ line:
 %% Button-End
 ```
 
+The list of a block may also give answers, one `name = value` per line, as
+a [`Set`](#set) value is written. An answer followed by `when` and a
+[condition](#conditions) is given only while the condition holds; quote a
+value that contains the word `when`. Values lose surrounding spaces.
+
+```markdown
+%% Button-Begin(Next plot, set, next_plot, confirm=Clear the counts?, when=birds, message=Ready for the next plot.)
+- birds = ""
+- plot = ""
+- start_time = {now}
+%% Button-End
+
+%% Button-Begin(Save, callback, save, review=check, confirm=Nothing seen?, when=not birds)
+- site
+- comments = "{comments} Nothing seen" when not comments contains "nothing seen"
+%% Button-End
+```
+
+When pressed, a button:
+
+1. checks the required inputs;
+2. for `save`, `submit` and `callback`, checks that no input has a problem,
+   such as a row of counts with no count;
+3. asks its question, if `when` holds;
+4. gives its answers;
+5. shows its review, if any, from which the user may go back;
+6. acts;
+7. shows its message, if any.
+
 Required inputs show *(Required)*. If one is unanswered when the button is
 pressed, it shows *This field is required.* and nothing happens. A required
 input in a closed section is not checked, so `per_day` above is
 required only from smokers. A listed name that matches no input is reported
 under the button.
+
+### Review
+
+Markdown shown in a dialog before a button that names it acts, so that the
+answers can be checked. It shows nothing where it is written, and may be
+written anywhere.
+
+```text
+%% Review-Begin(name, [title], [yes], [no])
+...
+%% Review-End
+```
+
+| Parameter | Default    | Meaning                    |
+|-----------|------------|----------------------------|
+| `name`    | —          | Name a button gives        |
+| `title`   | `Review`   | Heading of the dialog      |
+| `yes`     | `Continue` | Button that goes ahead     |
+| `no`      | `Cancel`   | Button that goes back      |
+
+In the markdown, `{name}` stands for an answer, written as a [`Set`](#set)
+value is, when the button is pressed:
+
+```markdown
+%% Review-Begin(check, title=Review before saving, yes=Confirm & Save, no="Cancel, let me edit")
+**{site|?} – Plot {plot|?} — {birds:rows} spp, {birds:total} total**
+
+{birds:table|No birds recorded}
+%% Review-End
+```
 
 ## Layout
 
@@ -739,6 +1003,23 @@ Plain text, aligned.
 %% Align(Thank you for taking part., right)
 %% Align(12345, justify)
 ```
+
+### Popup
+
+A button that opens markdown in a dialog, such as help. A label of `?`
+makes a round help button.
+
+```text
+%% Popup-Begin([label], [title], [close])
+markdown
+%% Popup-End
+```
+
+| Parameter | Default | Meaning                       |
+|-----------|---------|-------------------------------|
+| `label`   | `?`     | Text on the button            |
+| `title`   | `Help`  | Heading of the dialog         |
+| `close`   | `Close` | Button that closes the dialog |
 
 ### Row
 
@@ -899,6 +1180,33 @@ shows only the content up to the menu.
 Opening a section is up to your app; see
 [Using the Widget](#using-the-widget).
 
+### Slot
+
+A widget of the app's own, given in the widget's `slots` parameter. It lets
+a survey place a part the app draws itself, such as a table of counts, among
+its questions.
+
+```text
+%% Slot(name)
+```
+
+| Parameter | Default | Meaning                          |
+|-----------|---------|----------------------------------|
+| `name`    | —       | The key of the widget in `slots` |
+
+```markdown
+%% H2(Bird Observations)
+
+%% Slot(observations)
+
+%% InputML(comments, label=Comments)
+```
+
+A slot is as wide as the other content, or fills its item in a row. A name
+the app gives no widget for is shown in an error box. The widget belongs to
+the app: its answers are not in the output, and conditions cannot refer to
+it.
+
 ## Media
 
 Media files are read from `assets/markdown/media` unless set otherwise (see
@@ -979,6 +1287,43 @@ A countdown timer with *Start*, *Pause* and *Reset* buttons.
 %% Timer(2m)
 ```
 
+The block form is a button that starts a countdown once the inputs listed
+are answered, giving the answers listed as `name = value` as it starts.
+While it runs, a bar pinned to the top of the scrolling survey shows the
+time left, with *Pause* and *Cancel*; it turns amber in the last minute and
+red when the time is up, when a dialog says so and an alarm sounds. The
+count is kept with the answers, so it runs on while the survey is not
+shown, and `name = ""` in a button stops it.
+
+```text
+%% Timer-Begin(name, time, [label], [running], [title], [done], [notice], [message], [alarm])
+- required_name
+- name = value
+%% Timer-End
+```
+
+| Parameter | Default           | Meaning                                 |
+|-----------|-------------------|-----------------------------------------|
+| `name`    | —                 | Name of the input holding the count     |
+| `time`    | —                 | Length, as for the one-line form        |
+| `label`   | `Start`           | Text on the button                      |
+| `running` | `Running…`        | Text on the button while the count runs |
+| `title`   | `Time left`       | Text in the bar                         |
+| `done`    | `Time's up!`      | Text in the bar and dialog at the end   |
+| `notice`  | `The time is up.` | Message of the dialog                   |
+| `message` | Lists the inputs  | Shown when inputs listed are unanswered |
+| `alarm`   | `yes`             | `no` for no sound                       |
+
+```markdown
+%% Timer-Begin(survey_timer, 5m, label=Start survey, title=Survey time)
+- site
+- start_time = {now}
+%% Timer-End
+```
+
+Output: `"survey_timer": {"state": "running", "ends": "2026-12-15T21:05:00.000Z"}`;
+`paused` with `remaining` seconds, or `done`.
+
 ## Output
 
 Buttons produce one JSON object: the answers of all inputs that are answered
@@ -1007,6 +1352,59 @@ and not in a closed section, keyed by name, in document order.
 | `submitUrl`          | URL for `submit` buttons without a `target`      |
 | `onSubmit`           | Receives the answers from `callback` buttons     |
 | `onMenuItemSelected` | Called with the title and content of a menu item |
+| `initialResponses`   | Answers to start with; see below                 |
+| `onChanged`          | Receives the answers whenever one changes        |
+| `slots`              | Widgets shown by [`Slot`](#slot), by name        |
+| `onAction`           | Receives a button's target and the answers       |
+| `values`             | Answers the app gives as the survey runs         |
+| `contentWidthFactor` | Share of the width content takes (default 0.6)   |
+
+### Keeping Answers
+
+An app can keep the answers as they are given, and start the survey with
+them again later, e.g. to finish it after a restart:
+
+```dart
+MarkdownWidgetBuilder(
+  content: markdown,
+  title: 'Wellbeing Check',
+  initialResponses: saved,
+  onChanged: (responses) => saved = responses,
+)
+```
+
+- `initialResponses` takes answers written as in the [output](#output). It
+  is read when the widget is first built; to start again with other
+  answers, give the widget a new `key`. Answers that match no input, or are
+  not valid for their input, are ignored, and rules do not run for them.
+- `onChanged` is called after each change, including one made by a rule or
+  by options that are no longer offered, with the same answers a button
+  collects. It is also called once as the survey is first built, with the
+  answers it starts with, including those it gives itself, such as a
+  `value` of `{today}`.
+
+### Giving Values
+
+An app may give inputs answers while the survey runs, most often a
+[`Variable`](#variable) with `output=no` that holds something only the app
+knows. A list gives a variable a set of values, which `==` and `contains`
+test:
+
+```dart
+MarkdownWidgetBuilder(
+  content: markdown,
+  title: 'Bird Survey',
+  values: {'saved_plots': store.plotsSavedToday()},
+)
+```
+
+- `values` is taken up when the widget is first built, and again each time
+  the app gives a new map, e.g. when what it has saved changes. Answers are
+  written as in the [output](#output).
+- A value sets off rules and opens or closes sections as an answer the user
+  gave would, and `onChanged` reports the change after the survey is
+  rebuilt.
+- A value for an input the survey does not have waits until it has one.
 
 ### Opening Menu Items
 

@@ -75,9 +75,16 @@ class DropdownWidget extends StatelessWidget {
             // the dropdown, which asserts that its value is one of the items.
 
             initialValue: options.contains(value) ? value : null,
+
+            // Fill the field, so that a long option is cut short with an
+            // ellipsis rather than overflow a narrow row cell.
+            isExpanded: true,
             items: [
               for (final option in options)
-                DropdownMenuItem<String>(value: option, child: Text(option)),
+                DropdownMenuItem<String>(
+                  value: option,
+                  child: Text(option, overflow: TextOverflow.ellipsis),
+                ),
             ],
             onChanged: onChanged,
           ),

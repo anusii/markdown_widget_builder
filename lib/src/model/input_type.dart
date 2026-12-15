@@ -37,7 +37,20 @@ enum InputType {
   dropdown('Dropdown'),
   slider('Slider', needsInteraction: true),
   radio('Radio'),
-  checkbox('Checkbox');
+  checkbox('Checkbox'),
+
+  /// A time of day, written HH:MM and kept as HH:MM:SS.
+  time('Time'),
+
+  /// A table of counts, one for each row and column.
+  counts('Counts'),
+
+  /// A value worked out by rules rather than asked for. It is not shown.
+  variable('Variable'),
+
+  /// The state of a countdown timer, so that it carries on when the survey
+  /// is shown again.
+  timer('Timer');
 
   const InputType(this.command, {this.needsInteraction = false});
 

@@ -30,10 +30,14 @@ library;
 
 import 'package:flutter/foundation.dart' show setEquals;
 
+import 'package:markdown_widget_builder/src/model/counts_value.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
+import 'package:markdown_widget_builder/src/model/timer_value.dart';
 
-// A text input holds a String, a slider a double, a radio group or dropdown
-// a String?, a checkbox group a Set<String> and a calendar a DateTime?.
+// A text input or variable holds a String, a slider a double, a radio
+// group or dropdown a String?, a checkbox group a Set<String>, a calendar a
+// DateTime?, a time a String (HH:MM:SS once complete), a table of counts a
+// CountsValue and a timer a TimerValue?.
 
 /// The JSON form of [value], or null when it is no answer.
 
@@ -42,6 +46,8 @@ Object? responseOf(Object? value) {
     String text => text.trim().isEmpty ? null : text,
     Set<String> set => set.isEmpty ? null : set.toList(),
     DateTime date => formatDate(date),
+    CountsValue counts => counts.hasCounts ? counts : null,
+    TimerValue timer => timer.toResponse(),
     _ => value,
   };
 }
@@ -56,6 +62,7 @@ String valueText(Object? value) {
     double number => formatNumber(number),
     Set<String> set => set.join(', '),
     DateTime date => formatDate(date),
+    CountsValue counts => '${counts.total}',
     _ => value.toString(),
   };
 }
@@ -66,6 +73,14 @@ bool sameValue(Object? a, Object? b) {
   if (a is Set<String> && b is Set<String>) return setEquals(a, b);
   return a == b;
 }
+
+/// The ways of writing an answer of each type that `{name:format}` offers,
+/// beyond the answer as [valueText] writes it. Each input type that offers
+/// formats works them out in `InputInfo.format`.
+
+const Map<InputType, List<String>> valueFormats = {
+  InputType.counts: ['rows', 'total', 'table'],
+};
 
 /// [date] as YYYY-MM-DD.
 
@@ -97,6 +112,79 @@ String formatNumber(double value) => value == value.roundToDouble()
 
 String _twoDigits(int n) => n.toString().padLeft(2, '0');
 
+// A time of day on the 24 hour clock: H:MM or HH:MM, with or without :SS.
+final RegExp _time = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$');
+
+/// The time of day in [text], written as HH:MM or HH:MM:SS, as seconds
+/// since midnight, or null.
+
+int? parseTime(String text) {
+  final match = _time.firstMatch(text.trim());
+  if (match == null) return null;
+  return int.parse(match.group(1)!) * 3600 +
+      int.parse(match.group(2)!) * 60 +
+      int.parse(match.group(3) ?? '0');
+}
+
+/// The time of day in [text] written as HH:MM:SS, or null when [text] is
+/// not a time.
+
+String? normaliseTime(String text) {
+  final seconds = parseTime(text);
+  return seconds == null ? null : formatTime(seconds);
+}
+
+/// [seconds] since midnight as HH:MM:SS.
+
+String formatTime(int seconds) =>
+    '${_twoDigits(seconds ~/ 3600)}:${_twoDigits(seconds % 3600 ~/ 60)}:'
+    '${_twoDigits(seconds % 60)}';
+
+/// The time of [moment] as HH:MM:SS.
+
+String timeOf(DateTime moment) =>
+    '${_twoDigits(moment.hour)}:${_twoDigits(moment.minute)}:'
+    '${_twoDigits(moment.second)}';
+
+/// The value an input of [type] holds when given [response], an answer as
+/// the output writes it (see [responseOf]), wrapped in a record as for
+/// [valueFromText]. Returns null when [response] cannot be read.
+///
+/// A checkbox group takes a list of values, a slider a number, a calendar a
+/// date written as YYYY-MM-DD and any other input text. A checkbox value
+/// that contains a comma survives a list, but not text, where commas
+/// separate the values.
+
+({Object? value})? valueFromResponse(InputType type, Object? response) {
+  return switch (response) {
+    null =>
+      type == InputType.checkbox
+          ? (value: <String>{})
+          : valueFromText(type, ''),
+    List<Object?> list
+        when type == InputType.checkbox || type == InputType.variable =>
+      (
+        value: {
+          for (final each in list)
+            if (each != null && '$each'.trim().isNotEmpty) '$each'.trim(),
+        },
+      ),
+    num number when type == InputType.slider => (value: number.toDouble()),
+    Map<Object?, Object?> map when type == InputType.counts =>
+      switch (CountsValue.fromResponse(map)) {
+        null => null,
+        final counts => (value: counts),
+      },
+    Map<Object?, Object?> map when type == InputType.timer =>
+      switch (TimerValue.fromResponse(map)) {
+        null => null,
+        final timer => (value: timer),
+      },
+    List<Object?> list => valueFromText(type, list.join(', ')),
+    _ => valueFromText(type, '$response'),
+  };
+}
+
 /// The value an input of [type] holds when given [text], wrapped in a
 /// record so that a null value (no answer) differs from text that cannot
 /// be read, for which the result is null.
@@ -109,7 +197,19 @@ String _twoDigits(int n) => n.toString().padLeft(2, '0');
   switch (type) {
     case InputType.inputSL:
     case InputType.inputML:
+    case InputType.variable:
       return (value: text);
+    case InputType.time:
+      // A time may be cleared, or given as HH:MM or HH:MM:SS.
+      if (trimmed.isEmpty) return (value: '');
+      final time = normaliseTime(trimmed);
+      return time == null ? null : (value: time);
+    case InputType.counts:
+      // A table can only be cleared from text.
+      return trimmed.isEmpty ? (value: CountsValue.empty) : null;
+    case InputType.timer:
+      // A timer can only be stopped from text.
+      return trimmed.isEmpty ? (value: null) : null;
     case InputType.radio:
     case InputType.dropdown:
       return (value: trimmed.isEmpty ? null : trimmed);

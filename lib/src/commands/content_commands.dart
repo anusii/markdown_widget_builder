@@ -31,11 +31,17 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/commands/logic_commands.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
+import 'package:markdown_widget_builder/src/model/input_type.dart';
+import 'package:markdown_widget_builder/src/model/timer_value.dart';
 import 'package:markdown_widget_builder/src/utils/parse_time_string.dart';
 import 'package:markdown_widget_builder/src/widgets/audio_widget.dart';
+import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
+import 'package:markdown_widget_builder/src/widgets/countdown_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/image_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
+import 'package:markdown_widget_builder/src/widgets/slot_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/timer_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/video_widget.dart';
 
@@ -44,7 +50,7 @@ import 'package:markdown_widget_builder/src/widgets/video_widget.dart';
 
 const ParamSpec _file = ParamSpec('file', required: true, quoted: true);
 
-/// Media, timers, spacing and page breaks.
+/// Media, timers, the app's own widgets, spacing and page breaks.
 
 final List<CommandDefinition> contentCommands = [
   CommandDefinition(
@@ -72,6 +78,27 @@ final List<CommandDefinition> contentCommands = [
     'Timer',
     params: [ParamSpec('time', required: true)],
     render: _renderTimer,
+  ),
+  const CommandDefinition.block(
+    'Timer',
+    params: [
+      ParamSpec('name', required: true),
+      ParamSpec('time', required: true),
+      ParamSpec('label', fallback: 'Start'),
+      ParamSpec('running', fallback: 'Running…'),
+      ParamSpec('title', fallback: 'Time left'),
+      ParamSpec('done', fallback: "Time's up!"),
+      ParamSpec('notice', fallback: 'The time is up.'),
+      ParamSpec('message'),
+      ParamSpec('alarm', fallback: 'yes'),
+    ],
+    input: InputType.timer,
+    render: _renderCountdown,
+  ),
+  const CommandDefinition(
+    'Slot',
+    params: [ParamSpec('name', required: true)],
+    render: _renderSlot,
   ),
   CommandDefinition(
     'EmptyLine',
@@ -130,6 +157,22 @@ void _renderSpacer(CommandContext ctx, Invocation call) {
   ctx.page.add(SizedBox(height: height));
 }
 
+/// The widget the app gave for slot `name`, through
+/// `MarkdownWidgetBuilder.slots`.
+
+void _renderSlot(CommandContext ctx, Invocation call) {
+  final name = call.identifier('name');
+  final child = ctx.config.slots[name];
+  if (child == null) {
+    final known = ctx.config.slots.keys;
+    throw CommandError(
+      'The app gives no widget for the slot "$name". '
+      '${known.isEmpty ? 'It gives none at all.' : 'It gives: ${known.join(', ')}.'}',
+    );
+  }
+  ctx.page.add(SlotWidget(name: name, child: child));
+}
+
 void _renderTimer(CommandContext ctx, Invocation call) {
   final seconds = parseTimeString(call['time']!);
   if (seconds == null) {
@@ -139,4 +182,63 @@ void _renderTimer(CommandContext ctx, Invocation call) {
     );
   }
   ctx.page.add(TimerWidget(totalSeconds: seconds));
+}
+
+/// `%% Timer-Begin(name, time, ...)`: a button that starts a countdown once
+/// the inputs listed are answered, giving the answers listed as
+/// `- name = value` as it starts.
+
+void _renderCountdown(CommandContext ctx, Invocation call) {
+  final name = call.identifier('name');
+  final seconds = parseTimeString(call['time']!);
+  if (seconds == null || seconds <= 0) {
+    throw CommandError(
+      'Invalid time "${call['time']}". Write it like 5m, 1h30m or 90.',
+    );
+  }
+  final alarm = switch (call['alarm']!.trim()) {
+    'yes' => true,
+    'no' => false,
+    final other => throw CommandError(
+      '"alarm" must be yes or no, not "$other".',
+    ),
+  };
+  final (:required, :assignments) = actionListOf(call);
+  ctx.requireInputs(required);
+  checkAssignments(ctx, assignments);
+
+  final state = ctx.state;
+  ctx.registerInput(name, InputType.timer, label: call['title']);
+  ctx.page.add(
+    Builder(
+      builder: (context) => CountdownWidget(
+        totalSeconds: seconds,
+        value: state.valueOf<TimerValue>(name),
+        alarm: alarm,
+        text: CountdownText(
+          start: call['label']!,
+          running: call['running']!,
+          title: call['title']!,
+          done: call['done']!,
+          notice: call['notice']!,
+        ),
+        onStart: () {
+          final missing = state.validate(required);
+          if (missing.isNotEmpty) {
+            ctx.rebuild();
+            showSnack(
+              context,
+              call['message'] ??
+                  'Please fill in first: '
+                      '${missing.map(state.describe).join(', ')}',
+            );
+            return false;
+          }
+          state.assign(assignments);
+          return true;
+        },
+        onChanged: (value) => ctx.update(name, value),
+      ),
+    ),
+  );
 }

@@ -31,31 +31,85 @@ library;
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 
-// `{name}`, where name is a valid input name.
+// `{name}`, where name is a valid input name, optionally followed by
+// `:format`, a way of writing the value that its input offers, and by
+// `|fallback`, the text to give when the value is empty.
 
-final RegExp _reference = RegExp(r'\{([\p{L}\p{N}_.\-]+)\}', unicode: true);
+final RegExp _reference = RegExp(
+  r'\{([\p{L}\p{N}_.\-]+)(?::([\p{L}\p{N}_\-]+))?(?:\|([^{}]*))?\}',
+  unicode: true,
+);
 
-/// Text in which each `{name}` stands for the current value of that input.
+/// Names that stand for the moment the value is worked out rather than for
+/// an input: `{today}` is the date as YYYY-MM-DD and `{now}` the time as
+/// HH:MM:SS. No input may be named after them.
+
+const Set<String> builtInValues = {'today', 'now'};
+
+/// Text in which each `{name}` stands for the current value of that input,
+/// or, for `{today}` and `{now}`, for the date or time.
+///
+/// A reference may also name a format, as `{birds:total}`, which its input
+/// works out (see [ConditionScope.format]), and a fallback for an empty
+/// value, as `{site|?}`.
 
 class ValueTemplate {
   final String source;
 
-  /// The names referred to, in order of first use.
+  /// The inputs referred to, in order of first use.
 
   final Set<String> names;
 
+  /// Whether the text uses `{today}` or `{now}`.
+
+  final bool usesClock;
+
   ValueTemplate(this.source)
-    : names = {for (final m in _reference.allMatches(source)) m.group(1)!};
+    : names = {
+        for (final m in _reference.allMatches(source))
+          if (!builtInValues.contains(m.group(1))) m.group(1)!,
+      },
+      usesClock = _reference
+          .allMatches(source)
+          .any((m) => builtInValues.contains(m.group(1)));
 
-  /// Whether the text refers to no input, so it is always the same.
+  /// Whether the text is always the same: it refers to no input and not to
+  /// the clock.
 
-  bool get isLiteral => names.isEmpty;
+  bool get isLiteral => names.isEmpty && !usesClock;
+
+  /// The formats asked of each input, such as `total` for `{birds:total}`.
+
+  Map<String, Set<String>> get formats {
+    final formats = <String, Set<String>>{};
+    for (final m in _reference.allMatches(source)) {
+      final format = m.group(2);
+      if (format != null) {
+        formats.putIfAbsent(m.group(1)!, () => {}).add(format);
+      }
+    }
+    return formats;
+  }
 
   /// The text with every `{name}` replaced by the value of that input as
-  /// [valueText] writes it. An unanswered input gives nothing.
+  /// [valueText] writes it, or as its format asks, and `{today}` and
+  /// `{now}` by the date and time at [now], by default the present. An
+  /// unanswered input gives nothing, or its fallback.
 
-  String render(ConditionScope scope) => source.replaceAllMapped(
-    _reference,
-    (m) => valueText(scope.activeValue(m.group(1)!)),
-  );
+  String render(ConditionScope scope, {DateTime? now}) {
+    final moment = now ?? DateTime.now();
+    return source.replaceAllMapped(_reference, (m) {
+      final name = m.group(1)!;
+      final format = m.group(2);
+      final text = switch (name) {
+        'today' => formatDate(moment),
+        'now' => timeOf(moment),
+        _ when format != null =>
+          scope.format(name, format) ?? valueText(scope.activeValue(name)),
+        _ => valueText(scope.activeValue(name)),
+      };
+      final fallback = m.group(3);
+      return fallback != null && text.trim().isEmpty ? fallback : text;
+    });
+  }
 }

@@ -61,6 +61,12 @@ class _VideoWidgetState extends State<VideoWidget> {
   @override
   void initState() {
     super.initState();
+
+    // Initialised here rather than with the survey, so that a survey with no
+    // video needs none of the native libraries media_kit loads (libmpv).
+    // Calling it again does nothing.
+
+    MediaKit.ensureInitialized();
     _player = Player();
     _controller = VideoController(_player);
     _openVideo();

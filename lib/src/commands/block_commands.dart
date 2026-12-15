@@ -31,11 +31,15 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/logic/review.dart';
+import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/widgets/conditional_section.dart';
 import 'package:markdown_widget_builder/src/widgets/description_box.dart';
 import 'package:markdown_widget_builder/src/widgets/menu_widget.dart';
+import 'package:markdown_widget_builder/src/widgets/popup_button.dart';
 import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
 
 /// Blocks written as `%% Name-Begin` ... `%% Name-End`. Each wraps several
@@ -48,6 +52,33 @@ final List<CommandDefinition> blockCommands = [
   CommandDefinition.block(
     'Description',
     render: (ctx, call) => ctx.page.add(DescriptionBox(content: call.body)),
+  ),
+  CommandDefinition.block(
+    'Popup',
+    params: const [
+      ParamSpec('label', fallback: '?'),
+      ParamSpec('title', fallback: 'Help'),
+      ParamSpec('close', fallback: 'Close'),
+    ],
+    render: (ctx, call) => ctx.page.add(
+      PopupButton(
+        label: call['label']!,
+        title: call['title']!,
+        content: call.body,
+        close: call['close']!,
+      ),
+    ),
+  ),
+  const CommandDefinition.block(
+    'Review',
+    params: [
+      ParamSpec('name', required: true),
+      ParamSpec('title', fallback: 'Review'),
+      ParamSpec('yes', fallback: 'Continue'),
+      ParamSpec('no', fallback: 'Cancel'),
+    ],
+    prepare: _prepareReview,
+    render: _renderReview,
   ),
   const CommandDefinition.block(
     'Row',
@@ -172,4 +203,38 @@ CrossAxisAlignment _verticalAlignment(Invocation call) {
       'Unknown alignment "$value". Use top, center or bottom.',
     ),
   };
+}
+
+/// A `%% Review` is found before anything is rendered, so that a button
+/// above it may name it.
+
+void _prepareReview(SurveyState state, Invocation call) => state.defineReview(
+  Review(
+    name: call['name']!.trim(),
+    content: ValueTemplate(call.body),
+    title: call['title']!,
+    yes: call['yes']!,
+    no: call['no']!,
+  ),
+);
+
+/// A review shows nothing where it is written: it only checks the answers
+/// and formats it refers to.
+
+void _renderReview(CommandContext ctx, Invocation call) {
+  final name = call.identifier('name');
+  final review = ctx.state.reviewNamed(name)!;
+  ctx.requireInputs(review.content.names);
+  for (final MapEntry(key: input, value: formats)
+      in review.content.formats.entries) {
+    final offered = valueFormats[ctx.state.declaredType(input)] ?? const [];
+    for (final format in formats) {
+      if (!offered.contains(format)) {
+        throw CommandError(
+          '"$input" has no format "$format"'
+          '${offered.isEmpty ? '' : '; use ${offered.join(', ')}'}.',
+        );
+      }
+    }
+  }
 }

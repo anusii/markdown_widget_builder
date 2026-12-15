@@ -35,6 +35,7 @@ import 'package:markdown_widget_builder/src/commands/content_commands.dart';
 import 'package:markdown_widget_builder/src/commands/input_commands.dart';
 import 'package:markdown_widget_builder/src/commands/logic_commands.dart';
 import 'package:markdown_widget_builder/src/commands/option_commands.dart';
+import 'package:markdown_widget_builder/src/commands/table_commands.dart';
 import 'package:markdown_widget_builder/src/commands/text_commands.dart';
 
 /// Every command the parser understands. Add new definitions here.
@@ -47,6 +48,7 @@ final List<CommandDefinition> _allCommands = [
   ...buttonCommands,
   ...blockCommands,
   ...logicCommands,
+  ...tableCommands,
 ];
 
 final Map<String, CommandDefinition> _oneLine = {

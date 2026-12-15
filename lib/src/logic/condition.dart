@@ -28,6 +28,8 @@
 
 library;
 
+import 'package:markdown_widget_builder/src/logic/value_template.dart';
+import 'package:markdown_widget_builder/src/model/counts_value.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 
 /// Where a condition reads the answers from.
@@ -37,6 +39,12 @@ abstract interface class ConditionScope {
   /// a closed section. Such an input counts as unanswered.
 
   Object? activeValue(String name);
+
+  /// The value of input [name] written as [format] asks, such as the total
+  /// of a table of counts for `total`, or null when its input offers no
+  /// such format.
+
+  String? format(String name, String format);
 }
 
 /// A comparison between an input and one or more values.
@@ -48,7 +56,8 @@ enum Comparator {
   lessOrEqual('<='),
   greater('>'),
   greaterOrEqual('>='),
-  oneOf('in');
+  oneOf('in'),
+  contains('contains');
 
   const Comparator(this.symbol);
 
@@ -93,7 +102,10 @@ final class Answered extends Condition {
 /// How a value is compared depends on the input:
 ///
 /// - Text, a radio group or a dropdown: equal when the text matches, or when
-///   both are numbers of the same size. Ordering (`<`, `>`) needs numbers.
+///   both are numbers of the same size. Ordering (`<`, `>`) needs numbers,
+///   or times of day written as HH:MM or HH:MM:SS.
+/// - A time: compared as a time of day.
+/// - A table of counts: answered while any count is above 0.
 /// - A slider: compared as a number.
 /// - A calendar: compared as a date written as YYYY-MM-DD.
 /// - A checkbox group: `==` holds while that option is ticked, `!=` while
@@ -106,17 +118,26 @@ final class Comparison extends Condition {
   final Comparator op;
 
   /// The values to compare with: one, or several for [Comparator.oneOf].
+  /// A value may refer to inputs as `{name}`, as a [ValueTemplate] does,
+  /// and is then compared with what they hold at the time.
 
   final List<String> values;
 
   const Comparison(this.name, this.op, this.values);
 
   @override
-  Set<String> get names => {name};
+  Set<String> get names => {
+    name,
+    for (final value in values) ...ValueTemplate(value).names,
+  };
 
   @override
   bool holds(ConditionScope scope) {
     final actual = scope.activeValue(name);
+    final values = [
+      for (final value in this.values)
+        value.contains('{') ? ValueTemplate(value).render(scope) : value,
+    ];
     switch (op) {
       case Comparator.equal:
         return _equals(actual, values.single);
@@ -124,6 +145,8 @@ final class Comparison extends Condition {
         return !_equals(actual, values.single);
       case Comparator.oneOf:
         return values.any((value) => _equals(actual, value));
+      case Comparator.contains:
+        return _contains(actual, values.single);
       case Comparator.less:
       case Comparator.lessOrEqual:
       case Comparator.greater:
@@ -148,6 +171,18 @@ final class Comparison extends Condition {
     };
   }
 
+  /// Whether [actual] holds [expected]: as one of its ticked options, as a
+  /// row with counts, or as part of its text, whatever the case.
+
+  static bool _contains(Object? actual, String expected) {
+    return switch (actual) {
+      null => false,
+      Set<String> ticked => ticked.contains(expected),
+      CountsValue counts => counts.rowHasCounts(expected),
+      _ => valueText(actual).toLowerCase().contains(expected.toLowerCase()),
+    };
+  }
+
   /// How [actual] compares with [expected], or null when they cannot be
   /// ordered, e.g. a word and a number.
 
@@ -160,6 +195,12 @@ final class Comparison extends Condition {
         final other = parseDate(expected);
         return other == null ? null : date.compareTo(other);
       case String text:
+        // Times of day, such as 07:30 or 12:00:00, are compared as times.
+        final time = parseTime(text);
+        final otherTime = parseTime(expected);
+        if (time != null && otherTime != null) {
+          return time.compareTo(otherTime);
+        }
         final number = double.tryParse(text.trim());
         final other = double.tryParse(expected);
         return number == null || other == null ? null : number.compareTo(other);

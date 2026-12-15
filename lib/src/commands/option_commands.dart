@@ -97,9 +97,10 @@ Widget _radioGroup(CommandContext ctx, String name, List<GroupOption> options) {
     ctx.state,
     name,
     child: RadioGroupField(
+      key: ctx.inputKey(name),
       options: options,
       selectedValue: ctx.state.valueOf<String>(name),
-      onChanged: (selected) => ctx.update(name, selected),
+      onChanged: (selected) => ctx.change(name, selected),
     ),
   );
 }
@@ -113,9 +114,10 @@ Widget _checkboxGroup(
     ctx.state,
     name,
     child: CheckboxGroup(
+      key: ctx.inputKey(name),
       options: options,
       selectedValues: ctx.state.valueOf<Set<String>>(name)!,
-      onChanged: (selected) => ctx.update(name, selected),
+      onChanged: (selected) => ctx.change(name, selected),
     ),
   );
 }

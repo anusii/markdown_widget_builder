@@ -9,6 +9,7 @@ utilised by the flutter version_widget package.
 
 ## 0.1 Stable beta release
 
++ Add support for more widgets [0.0.15 20261215 tonypioneer]
 + New command syntax [0.0.14 20261208 tonypioneer]
 + Use file_picker v12.x API [0.0.13 20260903 dc]
 + Remove null/empty values from output JSON [0.0.12 20260511 tonypioneer]

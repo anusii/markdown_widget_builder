@@ -28,12 +28,16 @@
 
 library;
 
+import 'package:markdown_widget_builder/src/logic/assignment.dart';
 import 'package:markdown_widget_builder/src/logic/condition.dart';
+import 'package:markdown_widget_builder/src/logic/confirmation.dart';
+import 'package:markdown_widget_builder/src/logic/review.dart';
 import 'package:markdown_widget_builder/src/logic/sections.dart';
 import 'package:markdown_widget_builder/src/logic/set_rule.dart';
 import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/model/named_list.dart';
 
 /// Everything a survey remembers between rebuilds: the answers, and what the
 /// latest parse found (inputs, sections, rules and required inputs).
@@ -69,6 +73,23 @@ class SurveyState implements ConditionScope {
 
   final List<SetRule> _rules = [];
 
+  // `%% List` blocks, by name, and `%% Confirm` questions, by the input
+  // they guard. Both are found by the parse.
+
+  final Map<String, NamedList> _lists = {};
+  final Map<String, List<Confirmation>> _confirmations = {};
+
+  // `%% Review` blocks, by name, found before anything is rendered so that
+  // a button may name one written further down.
+
+  final Map<String, Review> _reviews = {};
+
+  // How many times each input has been put back after a change the user
+  // thought better of. Widgets that hold what was chosen themselves, such
+  // as a dropdown, are keyed by it so that they show the answer again.
+
+  final Map<String, int> _revisions = {};
+
   /// Names listed in any button block. These inputs show "(Required)".
 
   final Set<String> requiredNames = {};
@@ -76,6 +97,58 @@ class SurveyState implements ConditionScope {
   /// Names that failed the most recent validation.
 
   final Set<String> invalidNames = {};
+
+  // Answers the survey starts with, given by the app as the output writes
+  // them. Each is held here until the parse declares its input, and so says
+  // what type of value it must become; see [preset].
+
+  final Map<String, Object?> _preset = {};
+
+  /// Called after any answer changes, whether the user changed it or a rule
+  /// or a change of options did. It is not called for answers given by
+  /// [preset].
+
+  void Function()? onChanged;
+
+  /// Starts the survey with [responses]: answers keyed by input name and
+  /// written as the output writes them, e.g. the output of an earlier
+  /// session. An answer is taken up when the parse first declares its
+  /// input, unless the input already holds an answer by then, and counts as
+  /// given by the user. Answers that match no input, or cannot be read as a
+  /// value of their input, are ignored. Rules do not run for them.
+
+  void preset(Map<String, Object?> responses) => _preset.addAll(responses);
+
+  // Answers the app gives while the survey runs, waiting for their inputs
+  // to be rendered; see [give].
+
+  final Map<String, Object?> _given = {};
+
+  /// Gives inputs answers from the app while the survey runs, written as
+  /// the output writes them: e.g. a `%% Variable` holding what the app has
+  /// already saved, for conditions to test. Each is taken up by
+  /// [takeGiven], and sets off rules as an answer the user gave would.
+
+  void give(Map<String, Object?> values) => _given.addAll(values);
+
+  /// Takes up the answers [give] holds for inputs the last parse rendered.
+  /// Returns whether any answer changed, in which case the survey must be
+  /// parsed again to show it, and the app told.
+
+  bool takeGiven() {
+    var changed = false;
+    for (final name in [..._given.keys]) {
+      final info = _inputs[name];
+      if (info == null) continue;
+      final read = valueFromResponse(info.type, _given.remove(name));
+      if (read == null || !_assign(name, read.value)) continue;
+      _touched.add(name);
+      invalidNames.remove(name);
+      _react(name);
+      changed = true;
+    }
+    return changed;
+  }
 
   /// Clears what the parser rebuilds. Answers are kept.
 
@@ -85,13 +158,81 @@ class SurveyState implements ConditionScope {
     _inputs.clear();
     _sections.clear();
     _rules.clear();
+    _lists.clear();
+    _confirmations.clear();
+    _reviews.clear();
   }
+
+  // Lists.
+
+  /// Records the `%% List` [list], found before anything is rendered.
+
+  void defineList(NamedList list) => _lists[list.name] ??= list;
+
+  /// The `%% List` called [name], if the document has one.
+
+  NamedList? listNamed(String name) => _lists[name];
+
+  /// Names of all lists in the document.
+
+  Iterable<String> get listNames => _lists.keys;
+
+  // Reviews.
+
+  /// Records the `%% Review` [review].
+
+  void defineReview(Review review) => _reviews[review.name] ??= review;
+
+  /// The `%% Review` called [name], if the document has one.
+
+  Review? reviewNamed(String name) => _reviews[name];
+
+  // Questions asked before a change.
+
+  /// Asks [confirmation] before input [name] changes.
+
+  void addConfirmation(String name, Confirmation confirmation) =>
+      _confirmations.putIfAbsent(name, () => []).add(confirmation);
+
+  /// The questions to ask, for the answers as they stand, before input
+  /// [name] changes.
+
+  List<Confirmation> confirmationsFor(String name) => [
+    for (final each in _confirmations[name] ?? const <Confirmation>[])
+      if (each.appliesIn(this)) each,
+  ];
+
+  /// Notes that a change to input [name] was not made, so that its widget
+  /// shows the answer as it stands again.
+
+  void revise(String name) => _revisions[name] = revisionOf(name) + 1;
+
+  /// How many times input [name] has been put back; see [revise].
+
+  int revisionOf(String name) => _revisions[name] ?? 0;
 
   // Inputs.
 
   /// Records that the document contains input [name] of [type].
 
-  void declare(String name, InputType type) => _declared[name] ??= type;
+  void declare(String name, InputType type) {
+    _declared[name] ??= type;
+    _takePreset(name, _declared[name]!);
+  }
+
+  /// Stores the answer [preset] gives input [name], if any, as a value of
+  /// [type]. It is taken only once, so a later parse keeps what the user
+  /// has entered since.
+
+  void _takePreset(String name, InputType type) {
+    if (!_preset.containsKey(name)) return;
+    final response = _preset.remove(name);
+    if (_values.containsKey(name)) return;
+    final read = valueFromResponse(type, response);
+    if (read == null) return;
+    _values[name] = read.value;
+    _touched.add(name);
+  }
 
   /// The type of input [name] if the document contains it, rendered or not.
 
@@ -167,6 +308,10 @@ class SurveyState implements ConditionScope {
   @override
   Object? activeValue(String name) => isInactive(name) ? null : _values[name];
 
+  @override
+  String? format(String name, String format) =>
+      _inputs[name]?.format?.call(activeValue(name), format, this);
+
   // Changes.
 
   /// Stores a value entered by the user, then applies what follows from it:
@@ -184,6 +329,7 @@ class SurveyState implements ConditionScope {
     if (!_assign(name, value)) return clearedError;
 
     final changed = _react(name);
+    onChanged?.call();
     return clearedError || changed.isNotEmpty || _isWatched(name);
   }
 
@@ -250,8 +396,49 @@ class SurveyState implements ConditionScope {
     final type = typeOf(name);
     if (type == null) return false;
     if (type.needsInteraction && !_touched.contains(name)) return false;
+
+    // A time counts once it is complete.
+
+    if (type == InputType.time) {
+      return parseTime('${_values[name] ?? ''}') != null;
+    }
     return responseOf(_values[name]) != null;
   }
+
+  /// Gives each input its value in [assignments], worked out from the
+  /// answers and the clock as they stand when called, as if the user had
+  /// entered it, so that rules and options follow. An assignment whose
+  /// condition does not hold, a value an input cannot take, or an input not
+  /// rendered, is skipped. Values lose surrounding spaces.
+
+  void assign(List<Assignment> assignments) {
+    final now = DateTime.now();
+    final texts = [
+      for (final each in assignments)
+        if (each.when?.holds(this) ?? true)
+          (each.name, each.value.render(this, now: now).trim()),
+    ];
+    for (final (name, text) in texts) {
+      final next = _inputs[name]?.valueFrom(text, this);
+      if (next != null) update(name, next.value);
+    }
+  }
+
+  /// Stores [value] for input [name] as it is, without setting off rules
+  /// or telling the app: e.g. a value a widget has only tidied up.
+
+  void replace(String name, Object? value) => _values[name] = value;
+
+  /// What is wrong with the answers of active inputs, beyond inputs left
+  /// unanswered, in document order: e.g. a row added to a table of counts
+  /// without a count.
+
+  List<String> problems() => [
+    for (final MapEntry(key: name, value: info) in _inputs.entries)
+      if (!isInactive(name))
+        if (info.problem?.call(_values[name]) case final String problem)
+          problem,
+  ];
 
   /// Checks the [required] inputs and records the unanswered ones in
   /// [invalidNames]. Inputs inside closed sections and names that match no
@@ -275,10 +462,15 @@ class SurveyState implements ConditionScope {
   /// Unanswered inputs are left out.
 
   Map<String, dynamic> responses() {
-    return {
-      for (final name in names)
-        if (!isInactive(name) && responseOf(_values[name]) != null)
-          name: responseOf(_values[name]),
-    };
+    final responses = <String, dynamic>{};
+    for (final MapEntry(key: name, value: info) in _inputs.entries) {
+      if (isInactive(name)) continue;
+      final value = _values[name];
+      final response = info.toResponse == null
+          ? responseOf(value)
+          : info.toResponse!(value, this);
+      if (response != null) responses[name] = response;
+    }
+    return responses;
   }
 }

@@ -91,6 +91,12 @@ class _CalendarFieldState extends State<CalendarField> {
     DateTime initialDate = _selectedDate ?? DateTime.now();
     final DateTime? pickedDate = await showDatePicker(
       context: context,
+
+      // Open on the navigator nearest the survey, as a dropdown's menu does,
+      // so that an app hosting the survey under a navigator of its own
+      // (e.g. one providing material_ui's theme and localisations) shows
+      // the picker there too. In most apps that is the root navigator.
+      useRootNavigator: false,
       initialDate: initialDate,
       firstDate: DateTime(1900),
       lastDate: DateTime(2100),
