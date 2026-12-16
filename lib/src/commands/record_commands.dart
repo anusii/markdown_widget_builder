@@ -31,6 +31,8 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/commands/input_commands.dart'
+    show yesOrNo;
 import 'package:markdown_widget_builder/src/logic/confirmation.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
@@ -51,6 +53,7 @@ final List<CommandDefinition> recordCommands = [
       ParamSpec('label'),
       ParamSpec('colour'),
       ParamSpec('add', fallback: 'Add a record'),
+      ParamSpec('keep', fallback: 'no'),
     ],
     input: InputType.repeat,
     render: _renderRepeat,
@@ -109,12 +112,15 @@ String? formatRecords(RepeatValue? value, String format) {
 /// Records of the questions in the body, each answered on its own, as a
 /// repeat of a Survey123 form. One record is shown at a time; a blank one
 /// is shown when there are none, and only records the user has filled in
-/// are output, as a list of their answers.
+/// are output, as a list of their answers. With `keep=yes`, every record is
+/// output, a blank one with whatever it starts with, as Survey123 sends the
+/// first record of a repeat however little of it is answered.
 
 void _renderRepeat(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
   final label = call['label'] ?? name;
   final colour = colourOf(call, 'colour');
+  final keep = yesOrNo(call, 'keep');
   final state = ctx.state;
   final title = ValueTemplate(label);
 
@@ -127,7 +133,8 @@ void _renderRepeat(CommandContext ctx, Invocation call) {
     ..toResponse = (value, _) {
       if (value is! RepeatValue) return null;
       final records = [
-        for (final record in value.filledIn) record.state.responses(),
+        for (final record in keep ? value.records : value.filledIn)
+          record.state.responses(),
       ];
       return records.isEmpty ? null : records;
     }

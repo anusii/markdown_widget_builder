@@ -38,6 +38,7 @@ import 'package:markdown_widget_builder/src/logic/review.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/button_action.dart';
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
+import 'package:markdown_widget_builder/src/model/survey_output.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/utils/response_saver.dart';
 import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
@@ -173,6 +174,21 @@ class ButtonWidget extends StatelessWidget {
     final saver = ResponseSaver(context);
     switch (action) {
       case ButtonAction.save:
+        // The app saves the answers itself, where and how it will, when it
+        // takes them; otherwise they are saved as a JSON file.
+
+        if (config.onSave case final SurveySaveHandler onSave) {
+          final saved = await onSave(
+            SurveyOutput(
+              title: config.title,
+              target: target,
+              responses: responses,
+              createdAt: DateTime.now(),
+            ),
+          );
+          if (!saved || !context.mounted) return;
+          break;
+        }
         final name = target;
         await saver.saveAsJson(
           responses,

@@ -393,12 +393,25 @@ locate button, or typed in. Some platforms need the app to ask for the
 location; see [Quick Start](#quick-start).
 
 ```text
-%% Location(name, [label])
+%% Location(name, [label], [auto], [show])
 ```
+
+| Parameter | Default | Meaning                                              |
+|-----------|---------|------------------------------------------------------|
+| `name`    | —       | Name of the input                                    |
+| `label`   | None    | Text shown inside the field's border                 |
+| `auto`    | `no`    | `yes` to find the device's location as soon as the input is shown, while it has none |
+| `show`    | `yes`   | `no` not to draw the input at all; needs `auto=yes`  |
 
 ```markdown
 %% Location(start_point, label=Transect start point)
+%% Location(survey_location, label=Survey location, auto=yes, show=no)
 ```
+
+The second records where the survey is made without asking, as Survey123
+records the location of a survey whose form asks for none. A location that
+`auto` cannot find is left empty without a word, as the user did not ask
+for it.
 
 Output: `"start_point": {"latitude": -35.2809, "longitude": 149.13,
 "accuracy": 5.0}`, with `altitude` and `accuracy` when the device gives
@@ -977,7 +990,7 @@ go to the record before or after, and a button to delete it; *Add a record*
 adds another.
 
 ```text
-%% Repeat-Begin(name, [label], [colour], [add])
+%% Repeat-Begin(name, [label], [colour], [add], [keep])
 questions
 %% Repeat-End
 ```
@@ -988,6 +1001,7 @@ questions
 | `label`   | `name`         | Title of each record; may show answers, as `{name}` |
 | `colour`  | None           | Background of the box, as `#rrggbb`             |
 | `add`     | `Add a record` | Text on the button that adds a record           |
+| `keep`    | `no`           | `yes` to output records not filled in as well   |
 
 ```markdown
 %% Dropdown-Begin(site, label=Site)
@@ -1017,7 +1031,10 @@ questions
   answers first, and the survey's for a name the record does not have, as
   `site` above: a new site clears the trees chosen in every record.
 - A blank record is shown to begin with. Only records the user has filled
-  in are output; deleting a record that has answers asks first.
+  in are output, unless `keep=yes`: then every record is output, a blank
+  one with whatever it starts with (its defaults, or `{}`), as Survey123
+  sends the first record of a repeat however little of it is answered.
+  Deleting a record that has answers asks first.
 - [Formats](#formats) such as `{stags:count}` and conditions such as
   `stags:count < 3` read the records filled in.
 - What is wrong with a record, such as a [number](#number) too high, stops
@@ -1101,7 +1118,7 @@ line:
 
 | Type       | Action                                                           | Without `target`         |
 |------------|------------------------------------------------------------------|--------------------------|
-| `save`     | Saves the answers as a JSON file                                 | File named after `title` |
+| `save`     | Hands the answers to `onSave`; without it, saves a JSON file      | File named after `title` |
 | `submit`   | POSTs the answers to a URL as JSON                               | Uses `submitUrl`         |
 | `callback` | Passes the answers to `onSubmit`, or with a target to `onAction` | —                        |
 | `set`      | Only gives the answers listed; with a target, tells `onAction`   | —                        |
@@ -1670,6 +1687,7 @@ and not in a closed section, keyed by name, in document order.
 | `onChanged`          | Receives the answers whenever one changes        |
 | `slots`              | Widgets shown by [`Slot`](#slot), by name        |
 | `onAction`           | Receives a button's target and the answers       |
+| `onSave`             | Saves what `save` buttons hand over              |
 | `values`             | Answers the app gives as the survey runs         |
 | `contentWidthFactor` | Share of the width content takes (default 0.6)   |
 
@@ -1696,6 +1714,34 @@ MarkdownWidgetBuilder(
   collects. It is also called once as the survey is first built, with the
   answers it starts with, including those it gives itself, such as a
   `value` of `{today}`.
+
+### Saving in the App
+
+A survey's `save` buttons hand their answers to the app when it gives
+`onSave`, so that the app decides where and how they are kept: it may ask
+whether to upload them to a server or keep them on the device, turn them
+into a format of its own, or both. The button first checks the answers,
+asks its question and shows its review, and once `onSave` returns true it
+shows its `message`; returning false, as when the user cancels, leaves the
+survey as it was.
+
+```dart
+MarkdownWidgetBuilder(
+  content: markdown,
+  title: 'Spotlighting',
+  onSave: (output) async {
+    final where = await askWhereToSave(context);
+    if (where == null) return false;
+    await where.save('survey.json', output.json);
+    return true;
+  },
+)
+```
+
+`SurveyOutput` holds the survey's `title`, the button's `target`, the
+`responses` as the [output](#output) writes them, the moment they were
+handed over (`createdAt`) and the same answers as JSON text (`json`).
+Without `onSave`, a `save` button saves the JSON file itself.
 
 ### Giving Values
 

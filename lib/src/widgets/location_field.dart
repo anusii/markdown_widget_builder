@@ -28,7 +28,7 @@
 
 library;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,11 +106,18 @@ class LocationField extends StatefulWidget {
   final LocationValue? value;
   final ValueChanged<LocationValue?> onChanged;
 
+  /// Whether to find the device's location as soon as the field is shown,
+  /// while it holds none. A location that cannot be found then is left
+  /// empty without a word, as the user did not ask for it.
+
+  final bool auto;
+
   const LocationField({
     super.key,
     this.label,
     required this.value,
     required this.onChanged,
+    this.auto = false,
   });
 
   @override
@@ -120,13 +127,28 @@ class LocationField extends StatefulWidget {
 class _LocationFieldState extends State<LocationField> {
   bool _locating = false;
 
-  Future<void> _locate() async {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.auto && widget.value == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.value == null) _locate(quiet: true);
+      });
+    }
+  }
+
+  Future<void> _locate({bool quiet = false}) async {
     setState(() => _locating = true);
     try {
       final found = await locateDevice();
       if (mounted) widget.onChanged(found);
     } on LocationProblem catch (e) {
-      if (mounted) showSnack(context, e.message);
+      if (!mounted) return;
+      if (quiet) {
+        debugPrint('markdown_widget_builder: ${e.message}');
+      } else {
+        showSnack(context, e.message);
+      }
     } finally {
       if (mounted) setState(() => _locating = false);
     }

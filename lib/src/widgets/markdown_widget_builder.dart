@@ -33,6 +33,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/constants/pkg.dart' as pkg;
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
+import 'package:markdown_widget_builder/src/model/survey_output.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/parser/command_parser.dart';
 import 'package:markdown_widget_builder/src/parser/page_accumulator.dart'
@@ -136,6 +137,21 @@ class MarkdownWidgetBuilder extends StatefulWidget {
 
   final Map<String, dynamic> values;
 
+  /// Saves the answers `save` buttons hand over, once a button has checked
+  /// them, asked its question and shown its review, so that the app decides
+  /// where and in what format they are kept: e.g. asking whether to upload
+  /// them to a server or save them on the device, and returning whether
+  /// they were saved. Without it, a `save` button saves a JSON file.
+  ///
+  /// ```dart
+  /// onSave: (output) async {
+  ///   await File('survey.json').writeAsString(output.json);
+  ///   return true;
+  /// },
+  /// ```
+
+  final SurveySaveHandler? onSave;
+
   /// The fraction of the width that content takes outside rows, from more
   /// than 0 up to 1. Defaults to 0.6, leaving a margin on either side; give
   /// 1.0 when the app sets the width of the survey itself.
@@ -154,6 +170,7 @@ class MarkdownWidgetBuilder extends StatefulWidget {
     this.slots = const {},
     this.onAction,
     this.values = const {},
+    this.onSave,
     this.contentWidthFactor,
   }) : assert(
          contentWidthFactor == null ||
@@ -219,6 +236,7 @@ class _MarkdownWidgetBuilderState extends State<MarkdownWidgetBuilder> {
         onMenuItemSelected: widget.onMenuItemSelected,
         slots: widget.slots,
         onAction: widget.onAction,
+        onSave: widget.onSave,
       ),
       rebuild: _rebuild,
     ).parse();

@@ -28,6 +28,8 @@
 
 library;
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -287,5 +289,93 @@ void main() {
       'species',
       'where',
     ]);
+  });
+
+  testWidgets('a kept repeat outputs its blank record, as Survey123 sends it', (
+    tester,
+  ) async {
+    final host = await _pump(
+      tester,
+      content: '''
+%% Repeat-Begin(plots, keep=yes)
+%% Variable(plot_number, P1)
+%% InputSL(species, label=Species)
+%% Repeat-End
+
+%% Repeat-Begin(extra, keep=yes)
+%% InputSL(note, label=Note)
+%% Repeat-End
+
+%% Location(survey_location, label=Survey location, auto=yes, show=no)
+''',
+    );
+    expect(find.byType(CommandErrorBox), findsNothing);
+    expect(host.answers['plots'], [
+      {'plot_number': 'P1'},
+    ]);
+    expect(host.answers['extra'], [<String, dynamic>{}]);
+
+    // The location is not drawn; where it cannot be found, as here, it is
+    // left empty.
+
+    expect(find.text('Survey location'), findsNothing);
+    expect(host.answers.containsKey('survey_location'), isFalse);
+  });
+
+  testWidgets('a save button hands the answers to the app to save', (
+    tester,
+  ) async {
+    final outputs = <SurveyOutput>[];
+    var accept = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MarkdownWidgetBuilder(
+              title: 'Trees',
+              contentWidthFactor: 1.0,
+              onSave: (output) async {
+                outputs.add(output);
+                return accept;
+              },
+              content: '''
+%% InputSL(site, label=Site)
+%% Repeat-Begin(trees, keep=yes)
+%% Number(count, label=Count)
+%% Repeat-End
+%% Button-Begin(Save, save, message=Saved {site}.)
+- site
+%% Button-End
+''',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Required answers are checked before anything is handed over.
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(outputs, isEmpty);
+
+    await tester.enterText(find.byType(TextField).first, 'A');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(outputs.single.title, 'Trees');
+    expect(outputs.single.responses, {
+      'site': 'A',
+      'trees': [<String, dynamic>{}],
+    });
+    expect(jsonDecode(outputs.single.json), outputs.single.responses);
+
+    // The button says it has saved only when the app did.
+
+    expect(find.text('Saved A.'), findsNothing);
+    accept = true;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved A.'), findsOneWidget);
   });
 }

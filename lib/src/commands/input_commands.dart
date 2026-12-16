@@ -28,7 +28,7 @@
 
 library;
 
-import 'package:flutter/widgets.dart' show KeyedSubtree;
+import 'package:flutter/widgets.dart' show KeyedSubtree, Offstage, TickerMode;
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
 import 'package:markdown_widget_builder/src/logic/condition.dart';
@@ -122,7 +122,12 @@ final List<CommandDefinition> inputCommands = [
   ),
   const CommandDefinition(
     'Location',
-    params: [_name, _label],
+    params: [
+      _name,
+      _label,
+      ParamSpec('auto', fallback: 'no'),
+      ParamSpec('show', fallback: 'yes'),
+    ],
     input: InputType.location,
     render: _renderLocation,
   ),
@@ -461,21 +466,33 @@ void _renderNumber(CommandContext ctx, Invocation call) {
 }
 
 /// A place: found by the device, or typed in as latitude and longitude.
+/// With `auto=yes` the device's location is found as soon as the input is
+/// shown, while it has none; with `show=no` the input is not drawn at all,
+/// as Survey123 records where a survey was made on a form that asks for no
+/// location.
 
 void _renderLocation(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
   final label = call['label'];
+  final auto = yesOrNo(call, 'auto');
+  final show = yesOrNo(call, 'show');
+  if (!show && !auto) {
+    throw const CommandError(
+      'A location that is not shown must be found by the device: give '
+      'auto=yes with show=no.',
+    );
+  }
   ctx.registerInput(name, InputType.location, label: label);
+  final field = LocationField(
+    label: label,
+    auto: auto,
+    value: ctx.state.valueOf<LocationValue>(name),
+    onChanged: (value) => ctx.update(name, value),
+  );
   ctx.page.add(
-    RequiredField.of(
-      ctx.state,
-      name,
-      child: LocationField(
-        label: label,
-        value: ctx.state.valueOf<LocationValue>(name),
-        onChanged: (value) => ctx.update(name, value),
-      ),
-    ),
+    show
+        ? RequiredField.of(ctx.state, name, child: field)
+        : TickerMode(enabled: false, child: Offstage(child: field)),
   );
 }
 

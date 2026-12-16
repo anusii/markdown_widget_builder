@@ -31,7 +31,8 @@ library;
 /// What a button does when pressed.
 
 enum ButtonAction {
-  /// Save the responses as a JSON file.
+  /// Hand the responses to the app's `onSave` to save, or without one,
+  /// save them as a JSON file.
 
   save,
 
