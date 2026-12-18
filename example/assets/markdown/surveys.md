@@ -4,8 +4,8 @@
 - Text
 - Media
 - Layout
-- New Syntax
 - Logic
+- New Syntax
 - Retired Syntax
 %% Menu-End
 
@@ -385,90 +385,6 @@ Outside a row, a spacer is vertical space of any height.
 
 %% Align(48 pixels above this line, center)
 
-## New Syntax
-
-%% Description-Begin
-This survey shows what version 0.0.14 adds to the command syntax: named and
-optional parameters, labels, quotes and escapes, names in any alphabet and
-follow-up questions inside follow-up questions.
-%% Description-End
-
-%% EmptyLine
-
-1. **Named parameters in any order.** After any positional values, parameters
-   may be named and given in any order.
-
-%% Slider(max=10, name=energy, value=5)
-
-%% EmptyLine
-
-2. **Omitted values.** An empty value is left out and takes its default.
-   This slider runs from 0 (the default) to 12 in steps of 0.5.
-
-%% Slider(sleep_hours, , 12, , 0.5)
-
-%% EmptyLine
-
-3. **Names and labels.** A name may contain letters from any alphabet, digits,
-   `_`, `-` and `.`, but no spaces. Put the text people read in the label.
-
-%% InputSL(café_name, label=Your favourite café (on or off campus))
-
-%% EmptyLine
-
-4. **Quotes and escapes.** Quote a value that contains a comma, or escape the
-   comma. Balanced brackets need nothing; a lone bracket is escaped.
-
-%% Checkbox(snacks, nuts, "Nuts, seeds or dried fruit")
-
-%% Checkbox(snacks, fruit, Fruit\, fresh or tinned)
-
-%% Checkbox(snacks, bar, 'A muesli bar (the "healthy" kind)')
-
-%% Checkbox(snacks, other, Something else :\))
-
-%% Checkbox(snacks, none, Nothing\nI skipped snacks today)
-
-%% EmptyLine
-
-5. **Follow-up questions inside follow-up questions.** Choose *Yes*, then
-   *With milk*.
-
-   Do you drink coffee?
-
-%% Radio(coffee, yes, Yes, hidden=coffee_more)
-
-%% Radio(coffee, no, No)
-
-%% Hidden-Begin(coffee_more)
-How do you take it?
-
-%% Radio(coffee_style, black, Black)
-
-%% Radio(coffee_style, milk, With milk, hidden=milk_kind)
-
-%% Hidden-Begin(milk_kind)
-%% Dropdown-Begin(milk, label=Which milk?)
-- Dairy
-- Oat
-- Soy
-%% Dropdown-End
-%% Hidden-End
-%% Hidden-End
-
-%% EmptyLine
-
-6. **Named button types.** Buttons are `save`, `submit` or `callback`. This
-   one saves the answers, suggesting the file name `new_syntax.json`.
-
-%% Button(label=Save, type=save, target=new_syntax)
-
-%% EmptyLine
-
-%% Button(Show answers, callback)
-
-%% EmptyLine
-
 ## Logic
 
 %% Description-Begin
@@ -597,6 +513,90 @@ Canterbury:
 - region
 - city
 %% Button-End
+
+## New Syntax
+
+%% Description-Begin
+This survey shows what version 0.0.14 adds to the command syntax: named and
+optional parameters, labels, quotes and escapes, names in any alphabet and
+follow-up questions inside follow-up questions.
+%% Description-End
+
+%% EmptyLine
+
+1. **Named parameters in any order.** After any positional values, parameters
+   may be named and given in any order.
+
+%% Slider(max=10, name=energy, value=5)
+
+%% EmptyLine
+
+2. **Omitted values.** An empty value is left out and takes its default.
+   This slider runs from 0 (the default) to 12 in steps of 0.5.
+
+%% Slider(sleep_hours, , 12, , 0.5)
+
+%% EmptyLine
+
+3. **Names and labels.** A name may contain letters from any alphabet, digits,
+   `_`, `-` and `.`, but no spaces. Put the text people read in the label.
+
+%% InputSL(café_name, label=Your favourite café (on or off campus))
+
+%% EmptyLine
+
+4. **Quotes and escapes.** Quote a value that contains a comma, or escape the
+   comma. Balanced brackets need nothing; a lone bracket is escaped.
+
+%% Checkbox(snacks, nuts, "Nuts, seeds or dried fruit")
+
+%% Checkbox(snacks, fruit, Fruit\, fresh or tinned)
+
+%% Checkbox(snacks, bar, 'A muesli bar (the "healthy" kind)')
+
+%% Checkbox(snacks, other, Something else :\))
+
+%% Checkbox(snacks, none, Nothing\nI skipped snacks today)
+
+%% EmptyLine
+
+5. **Follow-up questions inside follow-up questions.** Choose *Yes*, then
+   *With milk*.
+
+   Do you drink coffee?
+
+%% Radio(coffee, yes, Yes, hidden=coffee_more)
+
+%% Radio(coffee, no, No)
+
+%% Hidden-Begin(coffee_more)
+How do you take it?
+
+%% Radio(coffee_style, black, Black)
+
+%% Radio(coffee_style, milk, With milk, hidden=milk_kind)
+
+%% Hidden-Begin(milk_kind)
+%% Dropdown-Begin(milk, label=Which milk?)
+- Dairy
+- Oat
+- Soy
+%% Dropdown-End
+%% Hidden-End
+%% Hidden-End
+
+%% EmptyLine
+
+6. **Named button types.** Buttons are `save`, `submit` or `callback`. This
+   one saves the answers, suggesting the file name `new_syntax.json`.
+
+%% Button(label=Save, type=save, target=new_syntax)
+
+%% EmptyLine
+
+%% Button(Show answers, callback)
+
+%% EmptyLine
 
 ## Retired Syntax
 
