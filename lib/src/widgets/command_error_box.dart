@@ -30,8 +30,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// Shows the source of a command that could not be rendered, with the reason,
 /// so the author can see and fix it in place.
@@ -57,7 +56,7 @@ class CommandErrorBox extends StatelessWidget {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 8.0),
           padding: const EdgeInsets.all(12.0),

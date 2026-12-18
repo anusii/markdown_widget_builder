@@ -1,6 +1,4 @@
-/// Checkbox group widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A group of checkboxes of which any number may be ticked.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -44,11 +43,16 @@ class CheckboxGroup extends StatelessWidget {
 
   final ValueChanged<Set<String>> onChanged;
 
+  /// Whether the options are laid out side by side, wrapping as needed.
+
+  final bool horizontal;
+
   const CheckboxGroup({
     super.key,
     required this.options,
     required this.selectedValues,
     required this.onChanged,
+    this.horizontal = false,
   });
 
   void _toggle(String value, bool ticked) {
@@ -60,6 +64,7 @@ class CheckboxGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptionList(
+      horizontal: horizontal,
       rows: [
         for (final option in options)
           OptionRow(

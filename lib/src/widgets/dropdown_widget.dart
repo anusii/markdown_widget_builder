@@ -1,6 +1,4 @@
-/// Dropdown widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A dropdown list of options.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,20 +25,29 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A dropdown list of options.
+///
+/// It shows [value], which the survey may change, e.g. when a rule fills it
+/// in or its options change with another answer. A dropdown without options
+/// is disabled.
 
-class DropdownWidget extends StatefulWidget {
+class DropdownWidget extends StatelessWidget {
   /// Text shown inside the field's border, if any.
 
   final String? label;
   final List<String> options;
+
+  /// The text shown for options that are not shown as their value.
+
+  final Map<String, String> labels;
+
   final String? value;
   final ValueChanged<String?> onChanged;
 
@@ -48,60 +55,46 @@ class DropdownWidget extends StatefulWidget {
     super.key,
     this.label,
     required this.options,
+    this.labels = const {},
     this.value,
     required this.onChanged,
   });
 
   @override
-  State<DropdownWidget> createState() => _DropdownWidgetState();
-}
-
-class _DropdownWidgetState extends State<DropdownWidget> {
-  String? _selectedValue;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedValue = widget.value;
-  }
-
-  @override
-  void didUpdateWidget(DropdownWidget oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value) {
-      setState(() {
-        _selectedValue = widget.value;
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: DropdownButtonFormField<String>(
+            // A new list of options gets a new field, as the old one may hold
+            // a value that is no longer an option.
+
+            key: ValueKey<String>(options.join('\n')),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              labelText: widget.label,
+              labelText: label,
             ),
             // A stale value (e.g. after the markdown changed) must not reach
             // the dropdown, which asserts that its value is one of the items.
 
-            initialValue: widget.options.contains(_selectedValue)
-                ? _selectedValue
-                : null,
-            items: widget.options.map((String value) {
-              return DropdownMenuItem<String>(value: value, child: Text(value));
-            }).toList(),
-            onChanged: (String? newValue) {
-              setState(() {
-                _selectedValue = newValue;
-              });
-              widget.onChanged(newValue);
-            },
+            initialValue: options.contains(value) ? value : null,
+
+            // Fill the field, so that a long option is cut short with an
+            // ellipsis rather than overflow a narrow row cell.
+            isExpanded: true,
+            items: [
+              for (final option in options)
+                DropdownMenuItem<String>(
+                  value: option,
+                  child: Text(
+                    labels[option] ?? option,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: onChanged,
           ),
         ),
       ),

@@ -1,6 +1,4 @@
-/// Slider bar widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A slider for a number between a lowest and a highest value.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,12 +25,12 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A slider whose label shows the value with as many decimals as [step].
 
@@ -52,7 +50,7 @@ class SliderWidget extends StatelessWidget {
     required this.onChanged,
   });
 
-  /// Number of decimal places needed to display multiples of [step].
+  /// The number of decimal places needed to show multiples of [step].
 
   static int _decimals(double step) {
     final text = step.toString();
@@ -67,7 +65,7 @@ class SliderWidget extends StatelessWidget {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Slider(
           value: value.clamp(min, max),
           min: min,

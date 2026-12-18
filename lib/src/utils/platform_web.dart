@@ -1,4 +1,4 @@
-/// Platform utilities for web platform (stub implementations).
+/// Platform functions for the web, where most do nothing.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -30,64 +30,55 @@ library;
 
 import 'dart:typed_data';
 
-/// Checks if a file exists at the given path.
-/// Always returns false on web platform as local file access is not available.
+/// Always false: the web has no local files.
 
 Future<bool> fileExists(String path) async {
   return false;
 }
 
-/// Writes bytes to a temporary file and returns the path.
-/// Throws UnsupportedError on web platform.
+/// Throws an [UnsupportedError]: the web has no temporary files.
 
 Future<String> writeBytesToTempFile(String filename, Uint8List bytes) async {
   throw UnsupportedError('writeBytesToTempFile is not supported on web');
 }
 
-/// Returns the operating system name.
-/// Returns 'web' on web platform.
+/// Always `web`.
 
 String getOperatingSystem() {
   return 'web';
 }
 
-/// Returns the resolved executable path.
-/// Returns empty string on web platform.
+/// Always empty: the web has no executable.
 
 String getResolvedExecutable() {
   return '';
 }
 
-/// Returns the application documents directory path.
-/// Returns empty string on web platform.
+/// Always empty: the web has no documents directory.
 
 Future<String> getApplicationDocumentsPath() async {
   return '';
 }
 
-/// Checks if a directory exists at the given path.
-/// Always returns false on web platform.
+/// Always false: the web has no local directories.
 
 Future<bool> directoryExists(String path) async {
   return false;
 }
 
-/// Reads a file as a string.
-/// Throws UnsupportedError on web platform.
+/// Throws an [UnsupportedError]: the web has no local files.
 
 Future<String> readFileAsString(String path) async {
   throw UnsupportedError('readFileAsString is not supported on web');
 }
 
-/// Creates a Directory object for watching file changes.
-/// Returns null on web platform as file watching is not supported.
+/// Always null: the web cannot watch files.
 
 Stream<dynamic>? watchDirectory(String path) {
   return null;
 }
 
-/// Stub for File creation on web platform.
-/// Throws UnsupportedError as File is not available on web.
+/// Throws an [UnsupportedError]: the web has no `File`.
 
 dynamic createFile(String path) {
   throw UnsupportedError('createFile is not supported on web');

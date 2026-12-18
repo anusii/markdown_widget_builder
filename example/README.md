@@ -1,7 +1,7 @@
 # Markdown Widget Builder Example
 
 An app that opens `assets/markdown/surveys.md` with `MarkdownWidgetBuilder`.
-Its menu lists six surveys, each showing part of the package:
+Its menu lists eight surveys, each showing part of the package:
 
 | Survey         | Shows                                                    |
 |----------------|----------------------------------------------------------|
@@ -12,6 +12,10 @@ Its menu lists six surveys, each showing part of the package:
 | Text           | Markdown, description boxes, headings, alignment, page   |
 |                | breaks, text inputs and a `callback` button              |
 | Media          | Video, audio, images and a countdown timer               |
+| Layout         | Widgets side by side in rows, cell widths in percent or  |
+|                | pixels, and spacers                                      |
+| Logic          | Sections shown under a condition, dropdowns whose        |
+|                | options follow another answer, and computed answers      |
 | New Syntax     | Named and omitted parameters, labels, quotes, escapes    |
 |                | and follow-up questions inside follow-up questions       |
 | Retired Syntax | Forms that worked before 0.0.14, each shown as an error  |

@@ -1,6 +1,4 @@
-/// Radio button group widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A group of radio buttons of which one may be selected.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -41,11 +40,16 @@ class RadioGroupField extends StatelessWidget {
   final String? selectedValue;
   final ValueChanged<String?> onChanged;
 
+  /// Whether the options are laid out side by side, wrapping as needed.
+
+  final bool horizontal;
+
   const RadioGroupField({
     super.key,
     required this.options,
     required this.selectedValue,
     required this.onChanged,
+    this.horizontal = false,
   });
 
   @override
@@ -54,6 +58,7 @@ class RadioGroupField extends StatelessWidget {
       groupValue: selectedValue,
       onChanged: onChanged,
       child: OptionList(
+        horizontal: horizontal,
         rows: [
           for (final option in options)
             OptionRow(

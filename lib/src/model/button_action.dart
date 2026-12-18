@@ -31,25 +31,20 @@ library;
 /// What a button does when pressed.
 
 enum ButtonAction {
-  /// Save the responses as a JSON file.
+  /// Hand the responses to the app's `onSave` to save, or without one,
+  /// save them as a JSON file.
 
   save,
 
-  /// Send the responses to a URL as JSON.
-
+  /// Send the responses as JSON to the button's target URL, or without
+  /// one, to the survey's `submitUrl`.
   submit,
 
-  /// Pass the responses to the app's `onSubmit` function.
+  /// Pass the responses to the app's `onSubmit` function or, with a target,
+  /// to its `onAction` function.
+  callback,
 
-  callback;
-
-  /// Parses a button type: `save`, `submit` or `callback`. Returns null for
-  /// anything else.
-
-  static ButtonAction? parse(String text) => switch (text.trim()) {
-    'save' => save,
-    'submit' => submit,
-    'callback' => callback,
-    _ => null,
-  };
+  /// Only give the answers the button lists, and then, with a target, tell
+  /// the app's `onAction` function.
+  set,
 }

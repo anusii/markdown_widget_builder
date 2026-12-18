@@ -1,6 +1,4 @@
-/// DESCRIPTION
-///
-// Time-stamp: <Tuesday 2025-08-26 11:19:03 +1000 Graham Williams>
+/// Loading the configuration, markdown and media files of a survey.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -38,15 +36,13 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:path/path.dart' as p;
 
-import 'package:markdown_widget_builder/markdown_widget_builder.dart'
-    show setMarkdownMediaPath;
 import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show defaultConfigFile, mdPath, mediaPath;
+    show defaultConfigFile, mdPath, mediaPath, setMediaPath;
 import 'package:markdown_widget_builder/src/utils/platform_io.dart'
     if (dart.library.html) 'package:markdown_widget_builder/src/utils/platform_web.dart'
     as platform_utils;
 
-/// Structure of md_config.json.
+/// A path given in `md_config.json`.
 
 class PathType {
   final String path;
@@ -58,7 +54,8 @@ class PathType {
   }
 }
 
-/// Parse the data from md_config.json.
+/// The paths of the markdown and media files, as `md_config.json` gives
+/// them.
 
 class Config {
   final PathType markdown;
@@ -67,20 +64,16 @@ class Config {
   Config({required this.markdown, required this.media});
 
   factory Config.fromJson(Map<String, dynamic> json) {
-    // Read the markdown configuration.
-
     final rawMarkdown = json['markdown'] as Map<String, dynamic>?;
     String markdownPath = '';
 
     if (rawMarkdown == null) {
-      // If "markdown" is missing, use the default.
+      // Without a "markdown" entry, use the default path.
 
       markdownPath = mdPath;
     } else {
       markdownPath = (rawMarkdown['path'] as String?)?.trim() ?? '';
     }
-
-    // Read the media configuration.
 
     final rawMedia = json['media'] as Map<String, dynamic>?;
     String mediaPathLocal = '';
@@ -98,12 +91,13 @@ class Config {
   }
 }
 
-/// Returns the executable directory (or application directory) on different
-/// platforms.
+/// The directory that relative paths are read from: the folder holding the
+/// `.app` bundle on macOS, the executable's folder on Windows and Linux, and
+/// the documents folder on Android and iOS. Empty on the web.
 
 Future<String> getAppDirectory() async {
   if (kIsWeb) {
-    // On web, return a fallback path as there is no file system access.
+    // The web has no file system.
 
     return '';
   }
@@ -127,8 +121,8 @@ Future<String> getAppDirectory() async {
   }
 }
 
-/// If the path is relative, concatenate it with the app directory; if it's
-/// absolute, return it as is.
+/// [rawPath] without trailing separators and normalised, joined to
+/// [getAppDirectory] if it is relative.
 
 Future<String> interpretPath(String rawPath) async {
   String trimmed = rawPath;
@@ -143,7 +137,9 @@ Future<String> interpretPath(String rawPath) async {
   return p.normalize(p.join(appDir, trimmed));
 }
 
-/// Returns a Config object; if an error occurs, returns a Config with default.
+/// The configuration in the asset [configAssetPath]. If it cannot be read,
+/// [configMapFromApi] is used when given, and otherwise the default paths.
+/// [onError] is not called.
 
 Future<Config> loadConfigFromAssets({
   String configAssetPath = defaultConfigFile,
@@ -159,7 +155,7 @@ Future<Config> loadConfigFromAssets({
       return Config.fromJson(configMapFromApi);
     }
 
-    // Construct a Config with default paths when an error occurs.
+    // Otherwise, use the default paths.
 
     return Config(
       markdown: PathType(path: mdPath),
@@ -168,24 +164,23 @@ Future<Config> loadConfigFromAssets({
   }
 }
 
-/// Load media files from the local directory; if the directory does not exist,
-/// fallback to the default media path.
+/// Sets the media folder to [rawMediaPath], interpreted by [interpretPath].
+/// On the web, for an empty path, and for a folder that does not exist
+/// (reported to [onError]), the current media path is kept.
 
 Future<void> loadMediaFiles(
   String rawMediaPath, {
   void Function(String message)? onError,
 }) async {
   if (kIsWeb) {
-    // On web, always use asset path as there is no local file system access.
+    // The web has no local file system, so media stay in the assets.
 
-    setMarkdownMediaPath(mediaPath);
+    setMediaPath(mediaPath);
     return;
   }
 
   if (rawMediaPath.trim().isEmpty) {
-    // If the path is empty, fallback to assets.
-
-    setMarkdownMediaPath(mediaPath);
+    setMediaPath(mediaPath);
     return;
   }
 
@@ -193,28 +188,28 @@ Future<void> loadMediaFiles(
   final dirExists = await platform_utils.directoryExists(interpretedMediaPath);
 
   if (!dirExists) {
-    // If the media directory does not exist, fallback to the default.
-
     onError?.call(
       'Media directory not found: $interpretedMediaPath. '
       'Fallback to default: $mediaPath',
     );
-    setMarkdownMediaPath(mediaPath);
+    setMediaPath(mediaPath);
   } else {
-    // Otherwise, use this local path.
-
-    setMarkdownMediaPath(interpretedMediaPath);
+    setMediaPath(interpretedMediaPath);
   }
 }
 
-/// Load a local markdown file; if it does not exist, fallback to assets.
+/// The markdown at [rawPath]: a file, interpreted by [interpretPath], or on
+/// the web an asset. An empty path, or one that cannot be found, falls back
+/// to the asset at [mdPath]. A missing file is reported to [onError], as is
+/// a fallback that cannot be loaded, in which case an error message is
+/// returned in place of the markdown.
 
 Future<String> loadMarkdownContent(
   String rawPath, {
   void Function(String message)? onError,
 }) async {
   if (kIsWeb) {
-    // On web, always load from assets.
+    // The web has no local file system, so the path names an asset.
 
     if (rawPath.trim().isEmpty) {
       return rootBundle.loadString(mdPath);
@@ -232,15 +227,12 @@ Future<String> loadMarkdownContent(
   }
 
   if (rawPath.trim().isEmpty) {
-    // If the path is empty, fallback to assets.
     return rootBundle.loadString(mdPath);
   }
   final interpretedPath = await interpretPath(rawPath);
   final fileExists = await platform_utils.fileExists(interpretedPath);
 
   if (!fileExists) {
-    // If the file does not exist, fallback to assets.
-
     onError?.call(
       'Markdown file not found at $interpretedPath. '
       'Fallback to $mdPath from assets.',
@@ -261,17 +253,16 @@ Future<String> loadMarkdownContent(
 
 const int _fileModified = 2;
 
-/// File watcher. Returns a subscription object that the caller can cancel at
-/// an appropriate time.
-/// Returns null on web platform as file watching is not supported.
+/// Calls [onFileContentChanged] with the new content whenever the file at
+/// [filePath] is modified, by watching its folder. Returns the subscription
+/// for the caller to cancel, or null on the web, where files cannot be
+/// watched.
 
 StreamSubscription<dynamic>? watchFileChanges(
   String filePath, {
   required void Function(String newContent) onFileContentChanged,
 }) {
   if (kIsWeb) {
-    // File watching is not supported on web.
-
     return null;
   }
 
@@ -283,7 +274,7 @@ StreamSubscription<dynamic>? watchFileChanges(
   }
 
   return watchStream.listen((event) async {
-    // On non-web platforms, event is FileSystemEvent.
+    // Only a change to the file itself matters, not to others in its folder.
 
     if (event.type == _fileModified && event.path == filePath) {
       final fileExists = await platform_utils.fileExists(filePath);

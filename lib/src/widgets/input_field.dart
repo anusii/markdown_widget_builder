@@ -1,6 +1,4 @@
-/// Input field widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A single-line or multi-line text box.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,14 +25,14 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
-/// A single-line or multi-line text box labelled with its name.
+/// A single-line or multi-line text box, labelled with [label] if given.
 
 class InputField extends StatefulWidget {
   /// Text shown inside the field's border, if any.
@@ -59,12 +57,17 @@ class InputField extends StatefulWidget {
 class _InputFieldState extends State<InputField> {
   late TextEditingController _controller;
 
+  // True while the text is replaced by a value from the survey, e.g. one a
+  // rule filled in. That is not the user typing, so it is not reported.
+
+  bool _syncing = false;
+
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialValue ?? '');
     _controller.addListener(() {
-      widget.onChanged(_controller.text);
+      if (!_syncing) widget.onChanged(_controller.text);
     });
   }
 
@@ -73,7 +76,9 @@ class _InputFieldState extends State<InputField> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialValue != oldWidget.initialValue &&
         widget.initialValue != _controller.text) {
+      _syncing = true;
       _controller.text = widget.initialValue ?? '';
+      _syncing = false;
     }
   }
 
@@ -87,7 +92,7 @@ class _InputFieldState extends State<InputField> {
   Widget build(BuildContext context) {
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: TextField(

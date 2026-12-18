@@ -37,7 +37,37 @@ enum InputType {
   dropdown('Dropdown'),
   slider('Slider', needsInteraction: true),
   radio('Radio'),
-  checkbox('Checkbox');
+  checkbox('Checkbox'),
+
+  /// A time of day, written HH:MM and kept as HH:MM:SS.
+
+  time('Time'),
+
+  /// A table with a count for each row and column.
+
+  counts('Counts'),
+
+  /// A value set by rules, worked out from other answers or given by the
+  /// app, rather than asked for. It is not shown.
+
+  variable('Variable'),
+
+  /// The state of a countdown timer, so that it carries on when the survey
+  /// is shown again.
+
+  timer('Timer'),
+
+  /// A number typed in, kept as the text typed until it is output.
+
+  number('Number'),
+
+  /// A place on the earth: latitude and longitude, from the device or typed.
+
+  location('Location'),
+
+  /// Records of the same questions, each answered on its own.
+
+  repeat('Repeat');
 
   const InputType(this.command, {this.needsInteraction = false});
 

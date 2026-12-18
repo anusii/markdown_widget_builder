@@ -39,9 +39,18 @@ class GroupOption {
 
   final String label;
 
-  /// The id of the hidden section this option reveals, if any.
+  /// Whether the option is chosen (or ticked) to begin with.
 
-  final String? hiddenId;
+  final bool checked;
 
-  const GroupOption({required this.value, required this.label, this.hiddenId});
+  /// Whether the options of the group are laid out side by side.
+
+  final bool horizontal;
+
+  const GroupOption({
+    required this.value,
+    required this.label,
+    this.checked = false,
+    this.horizontal = false,
+  });
 }

@@ -1,6 +1,4 @@
-/// Widgets for survey questionnaires defined using markdown-like syntax.
-///
-// Time-stamp: <Saturday 2024-11-16 16:41:53 +1100 Graham Williams>
+/// Surveys written in markdown with `%%` commands, shown as Flutter widgets.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -32,6 +30,10 @@ library;
 
 export 'src/widgets/markdown_widget_builder.dart'
     show MarkdownWidgetBuilder, setMarkdownMediaPath;
+
+export 'src/model/survey_output.dart' show SurveyOutput, SurveySaveHandler;
+
+export 'src/parser/survey_fields.dart' show SurveyField, surveyFields;
 
 export 'src/utils/file_ops.dart'
     show

@@ -120,8 +120,9 @@ class ResponseSaver {
         fileName: fileName,
         bytes: Uint8List.fromList(bytes),
         mimeType: 'application/json',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
+        darwinOptions: const DarwinOptions(saveExtensions: ['json']),
+        windowsOptions: const WindowsOptions(saveExtensions: ['json']),
+        linuxOptions: const LinuxOptions(saveExtensions: ['json']),
       );
       _show(
         messenger,

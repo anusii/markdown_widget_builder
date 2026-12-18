@@ -30,9 +30,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// Wraps an input with a "(Required)" label above it when it is required, and
 /// an error message below it when it failed validation.
@@ -70,6 +69,7 @@ class RequiredField extends StatelessWidget {
       children: [
         if (isRequired) ...[
           _contentWidth(
+            context,
             Text(
               '(Required)',
               style: TextStyle(color: error, fontWeight: FontWeight.bold),
@@ -80,13 +80,17 @@ class RequiredField extends StatelessWidget {
         child,
         if (hasError)
           _contentWidth(
+            context,
             Text('This field is required.', style: TextStyle(color: error)),
           ),
       ],
     );
   }
 
-  Widget _contentWidth(Widget child) => Center(
-    child: FractionallySizedBox(widthFactor: contentWidthFactor, child: child),
+  Widget _contentWidth(BuildContext context, Widget child) => Center(
+    child: FractionallySizedBox(
+      widthFactor: contentFactorOf(context),
+      child: child,
+    ),
   );
 }

@@ -30,16 +30,19 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
-/// The options of a radio or checkbox group, one per row, followed by half
-/// a line of space.
+/// The options of a radio or checkbox group, one per line or, when
+/// [horizontal], side by side, followed by half a line of space.
 
 class OptionList extends StatelessWidget {
   final List<Widget> rows;
 
-  const OptionList({super.key, required this.rows});
+  /// Whether the options are laid out side by side, wrapping as needed.
+
+  final bool horizontal;
+
+  const OptionList({super.key, required this.rows, this.horizontal = false});
 
   @override
   Widget build(BuildContext context) {
@@ -48,17 +51,38 @@ class OptionList extends StatelessWidget {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Padding(
           padding: EdgeInsets.only(bottom: halfLine),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: rows,
-          ),
+          child: horizontal
+              ? Wrap(
+                  spacing: 12,
+                  children: [
+                    for (final row in rows)
+                      IntrinsicWidth(child: OptionScope(child: row)),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: rows,
+                ),
         ),
       ),
     );
   }
+}
+
+/// Marks an option laid out side by side with others, which takes only the
+/// width of its label rather than the whole line.
+
+class OptionScope extends InheritedWidget {
+  const OptionScope({super.key, required super.child});
+
+  static bool inline(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OptionScope>() != null;
+
+  @override
+  bool updateShouldNotify(OptionScope oldWidget) => false;
 }
 
 /// One option: its control on the left and its label wrapping beside it.
@@ -78,20 +102,19 @@ class OptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Padding(
+      // Line the first line of the label up with the control.
+
+      padding: const EdgeInsets.only(top: 6.0, right: 4.0),
+      child: Text(label),
+    );
     return InkWell(
       onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           control,
-          Expanded(
-            child: Padding(
-              // Line the first line of the label up with the control.
-
-              padding: const EdgeInsets.only(top: 6.0),
-              child: Text(label),
-            ),
-          ),
+          if (OptionScope.inline(context)) text else Expanded(child: text),
         ],
       ),
     );

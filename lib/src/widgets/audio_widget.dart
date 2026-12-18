@@ -1,6 +1,4 @@
-/// Audio playback widget.
-///
-// Time-stamp: <Tuesday 2024-11-12 20:23:32 +1100 Graham Williams>
+/// An audio player for a file in the media folder.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'dart:async';
@@ -36,9 +35,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
 import 'package:markdown_widget_builder/src/utils/media_file.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// An audio player for a file in the media folder, with a position slider
 /// and play, pause and stop buttons.
@@ -142,7 +140,7 @@ class _AudioWidgetState extends State<AudioWidget> {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

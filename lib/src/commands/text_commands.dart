@@ -66,15 +66,9 @@ final List<CommandDefinition> textCommands = [
 
 /// The alignment in `align`: `left`, `right`, `center` or `justify`.
 
-TextAlign _alignment(Invocation call) {
-  final value = call['align']!;
-  return switch (value.trim()) {
-    'left' => TextAlign.left,
-    'right' => TextAlign.right,
-    'center' => TextAlign.center,
-    'justify' => TextAlign.justify,
-    _ => throw CommandError(
-      'Unknown alignment "$value". Use left, right, center or justify.',
-    ),
-  };
-}
+TextAlign _alignment(Invocation call) => call.choice('align', const {
+  'left': TextAlign.left,
+  'right': TextAlign.right,
+  'center': TextAlign.center,
+  'justify': TextAlign.justify,
+}, what: 'alignment')!;

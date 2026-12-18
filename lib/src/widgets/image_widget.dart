@@ -1,6 +1,4 @@
-/// Image widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// An image from the media folder.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -32,12 +30,11 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
 import 'package:markdown_widget_builder/src/utils/media_file.dart';
 import 'package:markdown_widget_builder/src/utils/platform_io.dart'
     if (dart.library.html) 'package:markdown_widget_builder/src/utils/platform_web.dart'
     as platform_utils;
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// An image from the media folder, optionally scaled to [width] and [height]
 /// with its aspect ratio kept.
@@ -87,7 +84,7 @@ class _ImageWidgetState extends State<ImageWidget> {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: Image(
           image: image,
           width: widget.width,

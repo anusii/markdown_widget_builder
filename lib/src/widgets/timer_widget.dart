@@ -1,6 +1,4 @@
-/// Countdown timer widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A countdown timer with Start, Pause and Reset buttons.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,14 +25,15 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor, screenWidth;
+import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A countdown timer with Start, Pause and Reset buttons.
 
@@ -69,14 +68,10 @@ class _TimerWidgetState extends State<TimerWidget> {
     if (_isRunning && !_isPaused) return;
 
     if (_isPaused) {
-      // Resume the timer.
-
       setState(() {
         _isPaused = false;
       });
     } else {
-      // Start a new timer.
-
       _isRunning = true;
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
         setState(() {
@@ -108,18 +103,9 @@ class _TimerWidgetState extends State<TimerWidget> {
     });
   }
 
-  String _formatTime(int seconds) {
-    final hours = seconds ~/ 3600;
-    final minutes = (seconds % 3600) ~/ 60;
-    final secs = seconds % 60;
-    return '${hours.toString().padLeft(2, '0')}:'
-        '${minutes.toString().padLeft(2, '0')}:'
-        '${secs.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final gridWidth = screenWidth(context) * contentWidthFactor;
+    final gridWidth = contentWidthOf(context);
 
     return Center(
       child: Container(
@@ -128,7 +114,7 @@ class _TimerWidgetState extends State<TimerWidget> {
         child: Column(
           children: [
             Text(
-              _formatTime(_remainingSeconds),
+              formatTime(_remainingSeconds),
               style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),

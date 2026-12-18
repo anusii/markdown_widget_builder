@@ -1,6 +1,4 @@
-/// Video playback widget.
-///
-// Time-stamp: <Tuesday 2024-11-12 20:18:13 +1100 Graham Williams>
+/// A video player for a file in the media folder.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -35,9 +34,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import 'package:markdown_widget_builder/src/constants/pkg.dart'
-    show contentWidthFactor;
 import 'package:markdown_widget_builder/src/utils/media_file.dart';
+import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// A video player for a file in the media folder.
 
@@ -62,6 +60,12 @@ class _VideoWidgetState extends State<VideoWidget> {
   @override
   void initState() {
     super.initState();
+
+    // Initialised here rather than with the survey, so that a survey with no
+    // video needs none of the native libraries media_kit loads (libmpv).
+    // Calling it again does nothing.
+
+    MediaKit.ensureInitialized();
     _player = Player();
     _controller = VideoController(_player);
     _openVideo();
@@ -96,7 +100,7 @@ class _VideoWidgetState extends State<VideoWidget> {
 
     return Center(
       child: FractionallySizedBox(
-        widthFactor: contentWidthFactor,
+        widthFactor: contentFactorOf(context),
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: Focus(
