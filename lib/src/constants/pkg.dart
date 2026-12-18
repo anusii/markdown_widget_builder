@@ -33,7 +33,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 const String applicationName = 'Markdown Widget Builder';
-const String applicationVersion = '0.0.14';
+const String applicationVersion = '1.0.0';
 const String applicationRepo =
     'https://github.com/anusii/markdown_widget_builder';
 const String siiUrl = 'https://sii.anu.edu.au';
