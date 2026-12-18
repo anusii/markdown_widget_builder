@@ -3,13 +3,16 @@
 Noted here are the high level changes for the package.
 
 Guide: Each version update is noted here with a short user-oriented
-description of the update. Updates in the 0.0.n series are heading
-toward a 0.1 release. The `[version timestamp user]` string is
+description of the update. Updates in the 1.0.n series are heading
+toward a 1.1 release. The `[version timestamp user]` string is
 utilised by the flutter version_widget package.
+
+## 1.0 Stable release
+
++ Add support for more widgets [1.0.0 20261215 tonypioneer]
 
 ## 0.1 Stable beta release
 
-+ Add support for more widgets [0.0.15 20261215 tonypioneer]
 + New command syntax [0.0.14 20261208 tonypioneer]
 + Use file_picker v12.x API [0.0.13 20260903 dc]
 + Remove null/empty values from output JSON [0.0.12 20260511 tonypioneer]
