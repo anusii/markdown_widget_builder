@@ -84,7 +84,7 @@ double contentFactorOf(BuildContext context) =>
     : 1.0;
 
 /// The width in pixels of a widget's content: the width of its row cell,
-/// otherwise that of its [ContentWidthScope] of the screen.
+/// otherwise its [ContentWidthScope] fraction of the screen width.
 
 double contentWidthOf(BuildContext context) =>
     RowCellScope.maybeOf(context)?.width ??

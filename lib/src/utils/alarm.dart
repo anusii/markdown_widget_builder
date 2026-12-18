@@ -31,11 +31,12 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 
+import 'package:audioplayers/audioplayers.dart';
+
 /// Eight beeps over about three seconds, alternating between two pitches,
-/// as a WAV file: 16 bit mono at 22 050 Hz.
+/// as a WAV file: 16-bit mono at 22 050 Hz.
 
 Uint8List alarmSound() {
   const rate = 22050;
@@ -51,8 +52,9 @@ Uint8List alarmSound() {
     for (var i = 0; i < count && start + i < samples; i++) {
       final t = i / rate;
 
-      // A triangle wave that rises quickly and fades, as the HTML form's
-      // alarm does.
+      // A triangle wave whose volume rises quickly and fades, as in the
+      // HTML form's alarm.
+
       final phase = (t * frequency) % 1.0;
       final wave = phase < 0.5 ? 4 * phase - 1 : 3 - 4 * phase;
       final envelope = math.min(1.0, t / 0.02) * math.exp(-t * 8);

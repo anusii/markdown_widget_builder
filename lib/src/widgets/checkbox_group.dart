@@ -1,6 +1,4 @@
-/// Checkbox group widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A group of checkboxes of which any number may be ticked.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';

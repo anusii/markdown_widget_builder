@@ -31,15 +31,12 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
-import 'package:markdown_widget_builder/src/commands/input_commands.dart'
-    show yesOrNo;
 import 'package:markdown_widget_builder/src/logic/confirmation.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/repeat_value.dart';
 import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
-import 'package:markdown_widget_builder/src/utils/colour.dart';
 import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
 import 'package:markdown_widget_builder/src/widgets/repeat_box.dart';
 
@@ -68,29 +65,20 @@ final List<CommandDefinition> recordCommands = [
   ),
 ];
 
-/// The colour in parameter [key] of [call], or null when it is omitted.
+final RegExp _recordFormat = RegExp(r'^(list|unique|distinct|sum)\((.+)\)$');
 
-Color? colourOf(Invocation call, String key) {
-  final text = call[key];
-  if (text == null) return null;
-  return parseColour(text) ??
-      (throw CommandError(
-        '"$key" must be a colour written as #rrggbb, such as #eef7ec, not '
-        '"$text".',
-      ));
-}
-
-/// The ways `{name:format}` writes the records of a repeat, where `field`
-/// names a question of the records: `count`, the number of records;
-/// `list(field)`, the answers in order; `unique(field)`, the distinct
-/// answers in alphabetical order; `distinct(field)`, how many distinct
-/// answers there are; and `sum(field)`, the answers added up.
+/// The filled-in records of [value] written in [format] for
+/// `{name:format}`, or null for an unknown format. `field` names a question
+/// of the records: `count`, the number of records; `list(field)`, the
+/// answers in order; `unique(field)`, the distinct answers in alphabetical
+/// order; `distinct(field)`, how many distinct answers there are; and
+/// `sum(field)`, the answers added up, counting one that is not a number
+/// as 0. Blank answers are left out.
 
 String? formatRecords(RepeatValue? value, String format) {
   final records = value?.filledIn ?? const <RepeatRecord>[];
   if (format == 'count') return '${records.length}';
-  final match = RegExp(r'^(list|unique|distinct|sum)\((.+)\)$')
-      .firstMatch(format);
+  final match = _recordFormat.firstMatch(format);
   if (match == null) return null;
   final field = match.group(2)!.trim();
   final answers = [
@@ -113,13 +101,13 @@ String? formatRecords(RepeatValue? value, String format) {
 /// repeat of a Survey123 form. One record is shown at a time; a blank one
 /// is shown when there are none, and only records the user has filled in
 /// are output, as a list of their answers. With `keep=yes`, every record is
-/// output, a blank one with whatever it starts with, as Survey123 sends the
+/// output, a blank one with its starting values, as Survey123 sends the
 /// first record of a repeat however little of it is answered.
 
 void _renderRepeat(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
   final label = call['label'] ?? name;
-  final colour = colourOf(call, 'colour');
+  final colour = call.colour('colour');
   final keep = yesOrNo(call, 'keep');
   final state = ctx.state;
   final title = ValueTemplate(label);
@@ -165,22 +153,12 @@ void _renderRepeat(CommandContext ctx, Invocation call) {
   final titles = <String>[];
   List<Widget> shown = const [];
   for (final record in value.records) {
-    final pages = ctx.parseRecord(call.body, record.state);
-    if (pages.length > 1) {
-      throw const CommandError(
-        '"%% PageBreak" cannot be used between "%% Repeat-Begin" and '
-        '"%% Repeat-End".',
-      );
-    }
-    for (final input in title.names) {
-      if (record.state.declaredType(input) == null) {
-        throw CommandError('No input is named "$input".');
-      }
-    }
+    final pages = onePage(ctx.parseRecord(call.body, record.state), 'Repeat');
+    requireNames(record.state, title.names);
     record.state.watch(title.names);
     final text = title.render(record.state).trim();
     titles.add(text.isEmpty ? name : text);
-    if (record == value.shown) shown = pages.isEmpty ? const [] : pages.single;
+    if (record == value.shown) shown = pages;
   }
 
   final current = value.records.indexOf(value.shown);
@@ -271,7 +249,7 @@ void _renderRepeatTable(CommandContext ctx, Invocation call) {
           field: text,
           heading: fields['heading'] ?? text,
           missing: fields['missing'] ?? '',
-          flex: int.tryParse(fields['width'] ?? '') ?? 1,
+          flex: _columnWidth(fields['width']),
         ),
   ];
   if (columns.isEmpty) {
@@ -315,4 +293,19 @@ void _renderRepeatTable(CommandContext ctx, Invocation call) {
       },
     ),
   );
+}
+
+/// The share of a repeat table's width a column takes: `width=2` for twice
+/// the share of a column without one.
+
+int _columnWidth(String? text) {
+  if (text == null) return 1;
+  final width = int.tryParse(text.trim());
+  if (width == null || width < 1) {
+    throw CommandError(
+      'A column "width" must be a whole number above 0, '
+      'not "$text".',
+    );
+  }
+  return width;
 }

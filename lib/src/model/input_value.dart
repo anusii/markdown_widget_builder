@@ -42,7 +42,9 @@ import 'package:markdown_widget_builder/src/model/timer_value.dart';
 // CountsValue, a timer a TimerValue?, a number the String typed, a location
 // a LocationValue? and a repeat a RepeatValue? (null until it is shown).
 
-/// The JSON form of [value], or null when it is no answer.
+/// [value] as the output writes it, or null when it is no answer. A table
+/// of counts and a repeat are returned as they are, for their input's
+/// `InputInfo.toResponse` to write out.
 
 Object? responseOf(Object? value) {
   return switch (value) {
@@ -58,8 +60,9 @@ Object? responseOf(Object? value) {
 }
 
 /// [value] as text, as it is put into a `{name}` reference: a number without
-/// a trailing `.0`, a date as YYYY-MM-DD, ticked options separated by `, `
-/// and nothing for no value.
+/// a trailing `.0`, a date as YYYY-MM-DD, ticked options separated by `, `,
+/// a table of counts as its total, a repeat as its number of records filled
+/// in, and nothing for no value.
 
 String valueText(Object? value) {
   return switch (value) {
@@ -81,8 +84,10 @@ bool sameValue(Object? a, Object? b) {
 }
 
 /// The ways of writing an answer of each type that `{name:format}` offers,
-/// beyond the answer as [valueText] writes it. Each input type that offers
-/// formats works them out in `InputInfo.format`.
+/// beyond the answer as [valueText] writes it, for the types whose formats
+/// are fixed. Each input works its formats out in `InputInfo.format`; those
+/// of other types, such as the fields of a dropdown's options or the
+/// questions of a repeat, depend on what the input holds.
 
 const Map<InputType, List<String>> valueFormats = {
   InputType.counts: ['rows', 'total', 'table'],
@@ -91,11 +96,13 @@ const Map<InputType, List<String>> valueFormats = {
   InputType.variable: textFormats,
 };
 
-/// The formats of text: the distinct items of a list separated by commas,
-/// in alphabetical order, separated by commas (`unique`) or one per line
-/// (`lines`), and how many there are (`count`).
+/// The formats of text read as a list separated by commas or line breaks:
+/// its distinct items in alphabetical order, separated by commas (`unique`)
+/// or one per line (`lines`), and how many there are (`count`).
 
 const List<String> textFormats = ['unique', 'lines', 'count'];
+
+final RegExp _itemBreak = RegExp(r'[,\n]');
 
 /// The distinct items of [text], a list separated by commas or line
 /// breaks, in alphabetical order whatever the case.
@@ -103,7 +110,7 @@ const List<String> textFormats = ['unique', 'lines', 'count'];
 List<String> distinctItems(String text) {
   final seen = <String>{};
   return [
-    for (final part in text.split(RegExp(r'[,\n]')))
+    for (final part in text.split(_itemBreak))
       if (part.trim() case final item when item.isNotEmpty && seen.add(item))
         item,
   ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -148,7 +155,8 @@ String formatNumber(double value) => value == value.roundToDouble()
 
 String _twoDigits(int n) => n.toString().padLeft(2, '0');
 
-// A time of day on the 24 hour clock: H:MM or HH:MM, with or without :SS.
+// A time of day on the 24-hour clock: H:MM or HH:MM, with or without :SS.
+
 final RegExp _time = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$');
 
 /// The time of day in [text], written as HH:MM or HH:MM:SS, as seconds
@@ -186,10 +194,11 @@ String timeOf(DateTime moment) =>
 /// the output writes it (see [responseOf]), wrapped in a record as for
 /// [valueFromText]. Returns null when [response] cannot be read.
 ///
-/// A checkbox group takes a list of values, a slider a number, a calendar a
-/// date written as YYYY-MM-DD and any other input text. A checkbox value
-/// that contains a comma survives a list, but not text, where commas
-/// separate the values.
+/// A checkbox group takes a list of values; a slider a number; a number
+/// input a number or text; a table of counts, a location and a timer a map;
+/// a calendar a date written as YYYY-MM-DD; and any other input text. A
+/// checkbox value that contains a comma survives a list, but not text,
+/// where commas separate the values.
 
 ({Object? value})? valueFromResponse(InputType type, Object? response) {
   return switch (response) {
@@ -229,12 +238,34 @@ String timeOf(DateTime moment) =>
   };
 }
 
+/// What [valueFromText] takes for an input of [type], for messages, with
+/// `""` among the choices when [orClear].
+
+String expectedText(InputType type, {bool orClear = false}) {
+  final forms = switch (type) {
+    InputType.slider => ['a number'],
+    InputType.time => ['a time written as HH:MM', '{now}'],
+    InputType.calendar => ['a date written as YYYY-MM-DD', '{today}'],
+    InputType.location => ['a location written as latitude, longitude'],
+    InputType.counts || InputType.timer || InputType.repeat => <String>[],
+    _ => ['any text'],
+  };
+  if (orClear && type != InputType.slider) forms.add('"" to clear it');
+  return switch (forms) {
+    [final only] => only,
+    [final first, final second] => '$first or $second',
+    _ => '${forms.sublist(0, forms.length - 1).join(', ')}, or ${forms.last}',
+  };
+}
+
 /// The value an input of [type] holds when given [text], wrapped in a
 /// record so that a null value (no answer) differs from text that cannot
 /// be read, for which the result is null.
 ///
-/// Checkbox values are separated by commas. A slider needs a number and a
-/// calendar a date written as YYYY-MM-DD; empty text clears any other input.
+/// Checkbox values are separated by commas. A slider needs a number, a
+/// calendar a date written as YYYY-MM-DD, a time HH:MM or HH:MM:SS and a
+/// location `latitude, longitude`. A table of counts, a timer and a repeat
+/// can only be cleared. Empty text clears any input but a slider.
 
 ({Object? value})? valueFromText(InputType type, String text) {
   final trimmed = text.trim();

@@ -1,6 +1,4 @@
-/// Video playback widget.
-///
-// Time-stamp: <Tuesday 2024-11-12 20:18:13 +1100 Graham Williams>
+/// A video player for a file in the media folder.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;

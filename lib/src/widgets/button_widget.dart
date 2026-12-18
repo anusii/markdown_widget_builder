@@ -1,6 +1,4 @@
-/// Button widget.
-///
-// Time-stamp: <Tuesday 2024-12-03 07:28:21 +1100 Graham Williams>
+/// A button that checks the answers, then saves, submits or hands them over.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -46,25 +44,11 @@ import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// How a button looks: given by its `style` parameter.
 
-enum ButtonStyleName {
-  primary,
-  secondary,
-  success,
-  danger;
-
-  /// The style named [text], or null for none or an unknown name.
-
-  static ButtonStyleName? parse(String? text) {
-    for (final style in values) {
-      if (style.name == text?.trim()) return style;
-    }
-    return null;
-  }
-}
+enum ButtonStyleName { primary, secondary, success, danger }
 
 /// A button that checks the required inputs, asks its question if it has
-/// one, gives the answers it lists, and then saves, submits or hands over
-/// the responses.
+/// one, gives the answers it lists, shows its review if it has one, and
+/// then saves, submits or hands over the responses.
 
 class ButtonWidget extends StatelessWidget {
   final String label;
@@ -104,7 +88,8 @@ class ButtonWidget extends StatelessWidget {
   final SurveyState state;
   final SurveyConfig config;
 
-  /// Called after validation so that error messages appear or disappear.
+  /// Called after validation, and after the answers are given, so that the
+  /// survey is redrawn: error messages appear or disappear.
 
   final VoidCallback onValidated;
 

@@ -1,6 +1,4 @@
-/// Menu widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A grid of cards, each opening a section of the document.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,83 +25,24 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
-library;
 
-import 'dart:convert';
+library;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
-/// A grid of cards, one per menu item. Tapping a card opens the `## Title`
-/// section of the document with the same title.
+/// A grid of cards, one for each of [items]. Tapping a card calls
+/// [onSelected] with its title.
 
 class MenuWidget extends StatelessWidget {
-  final String menuContent;
-  final String fullContent;
-  final void Function(String title, String content) onMenuItemSelected;
+  final List<String> items;
+  final void Function(String title) onSelected;
 
-  const MenuWidget({
-    super.key,
-    required this.menuContent,
-    required this.fullContent,
-    required this.onMenuItemSelected,
-  });
-
-  /// Parse menu items.
-
-  List<String> _parseMenuItems(String menuContent) {
-    final lines = LineSplitter.split(menuContent).toList();
-    final menuItems = <String>[];
-
-    for (var line in lines) {
-      final trimmedLine = line.trim();
-      if (trimmedLine.startsWith('- ')) {
-        final item = trimmedLine.substring(2).trim();
-        menuItems.add(item);
-      }
-    }
-
-    return menuItems;
-  }
-
-  /// Extract the content corresponding to the selected menu item.
-
-  String _extractSurveyContent(String markdownStr, String title) {
-    final pattern = RegExp(
-      r'^##\s+' + RegExp.escape(title) + r'\s*$',
-      multiLine: true,
-    );
-    final matches = pattern.allMatches(markdownStr);
-
-    if (matches.isEmpty) {
-      return '';
-    }
-
-    // Get the position of the title.
-
-    final startIndex = matches.first.end;
-
-    // Find the next heading or the end of the document.
-
-    final restOfDocument = markdownStr.substring(startIndex);
-    final nextHeadingPattern = RegExp(r'^##\s+', multiLine: true);
-    final nextMatch = nextHeadingPattern.firstMatch(restOfDocument);
-
-    int endIndex;
-    if (nextMatch != null) {
-      endIndex = startIndex + nextMatch.start;
-    } else {
-      endIndex = markdownStr.length;
-    }
-
-    final content = markdownStr.substring(startIndex, endIndex).trim();
-    return content;
-  }
+  const MenuWidget({super.key, required this.items, required this.onSelected});
 
   @override
   Widget build(BuildContext context) {
-    final menuItems = _parseMenuItems(menuContent);
     final gridWidth = contentWidthOf(context);
 
     return Center(
@@ -112,7 +51,7 @@ class MenuWidget extends StatelessWidget {
         child: GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: menuItems.length,
+          itemCount: items.length,
           // As many columns as fit, so titles stay readable on narrow
           // screens.
 
@@ -123,18 +62,9 @@ class MenuWidget extends StatelessWidget {
             mainAxisSpacing: 16,
           ),
           itemBuilder: (context, index) {
-            final title = menuItems[index];
+            final title = items[index];
             return InkWell(
-              onTap: () {
-                // Extract the selected survey content.
-
-                final surveyContent = _extractSurveyContent(fullContent, title);
-
-                // Call the callback function to pass the selected menu item to
-                // the parent widget.
-
-                onMenuItemSelected(title, surveyContent);
-              },
+              onTap: () => onSelected(title),
               child: Card(
                 elevation: 4,
                 shape: RoundedRectangleBorder(

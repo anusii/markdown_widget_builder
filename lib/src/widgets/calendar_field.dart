@@ -1,6 +1,4 @@
-/// Calendar field widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A text box showing a date, with a button that opens a date picker.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';

@@ -1,4 +1,4 @@
-/// Tests for rows, cells and spacers.
+/// Tests of rows, cells and spacers.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -33,6 +33,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
+import 'package:markdown_widget_builder/src/utils/justify_text.dart';
 import 'package:markdown_widget_builder/src/widgets/command_error_box.dart';
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
@@ -251,5 +252,25 @@ A
       contains('Invalid width "wide"'),
       contains('Percentages and auto work only inside a row'),
     ]);
+  });
+
+  test('a justified line of words fills the width', () {
+    const style = TextStyle(fontSize: 14);
+    const width = 300.0;
+    final line = justifyText('one two three', style, width).single;
+    var total = 0.0;
+    for (final part in line.children!) {
+      if (part case WidgetSpan(child: SizedBox(:final width?))) {
+        total += width;
+      } else if (part case TextSpan(:final text?)) {
+        final painter = TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(text: text, style: style),
+        )..layout();
+        total += painter.width;
+        painter.dispose();
+      }
+    }
+    expect(total, closeTo(width, 0.5));
   });
 }

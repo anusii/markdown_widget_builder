@@ -32,6 +32,7 @@ import 'dart:math' show Random;
 
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
 
 // `{name}`, where name is a valid input name, optionally followed by
 // `:format`, a way of writing the value that its input offers, which may
@@ -39,7 +40,8 @@ import 'package:markdown_widget_builder/src/model/input_value.dart';
 // `|fallback`, the text to give when the value is empty.
 
 final RegExp _reference = RegExp(
-  r'\{([\p{L}\p{N}_.\-]+)(?::([\p{L}\p{N}_\-]+(?:\([^(){}|]*\))?))?'
+  '\\{([$nameChars]+)'
+  r'(?::([\p{L}\p{N}_\-]+(?:\([^(){}|]*\))?))?'
   r'(?:\|([^{}]*))?\}',
   unicode: true,
 );
@@ -53,11 +55,13 @@ const Set<String> builtInValues = {'today', 'now', 'random'};
 
 final Random _random = Random();
 
+final RegExp _range = RegExp(r'^(\d+)-(\d+)$');
+
 /// A whole number picked at random from the range in [format], written
 /// `low-high`, such as `1-25`; from 1 to 100 when no range is given.
 
 String randomIn(String? format) {
-  final match = RegExp(r'^(\d+)-(\d+)$').firstMatch(format ?? '');
+  final match = _range.firstMatch(format ?? '');
   var low = 1;
   var high = 100;
   if (match != null) {
@@ -68,12 +72,9 @@ String randomIn(String? format) {
   return '${low + _random.nextInt(high - low + 1)}';
 }
 
-/// Whether [format] is a range `{random}` can take, such as `1-25`.
-
-bool isRandomRange(String format) => RegExp(r'^\d+-\d+$').hasMatch(format);
-
 /// Text in which each `{name}` stands for the current value of that input,
-/// or, for `{today}` and `{now}`, for the date or time.
+/// or, for a name in [builtInValues], for the date, the time or a random
+/// number.
 ///
 /// A reference may also name a format, as `{birds:total}`, which its input
 /// works out (see [ConditionScope.format]), and a fallback for an empty
@@ -86,7 +87,8 @@ class ValueTemplate {
 
   final Set<String> names;
 
-  /// Whether the text uses `{today}` or `{now}`.
+  /// Whether the text uses a name in [builtInValues], so that it may change
+  /// while no answer does.
 
   final bool usesClock;
 
@@ -99,8 +101,8 @@ class ValueTemplate {
           .allMatches(source)
           .any((m) => builtInValues.contains(m.group(1)));
 
-  /// Whether the text is always the same: it refers to no input and not to
-  /// the clock.
+  /// Whether the text is always the same: it refers to no input and to no
+  /// name in [builtInValues].
 
   bool get isLiteral => names.isEmpty && !usesClock;
 
@@ -118,9 +120,9 @@ class ValueTemplate {
   }
 
   /// The text with every `{name}` replaced by the value of that input as
-  /// [valueText] writes it, or as its format asks, and `{today}` and
-  /// `{now}` by the date and time at [now], by default the present. An
-  /// unanswered input gives nothing, or its fallback.
+  /// [valueText] writes it, or as its format asks, `{today}` and `{now}` by
+  /// the date and time at [now], by default the present, and `{random}` by
+  /// a random number. An unanswered input gives nothing, or its fallback.
 
   String render(ConditionScope scope, {DateTime? now}) {
     final moment = now ?? DateTime.now();

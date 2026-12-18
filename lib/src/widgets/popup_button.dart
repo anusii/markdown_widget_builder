@@ -1,4 +1,4 @@
-/// A button that shows markdown in a dialog.
+/// A button that shows markdown in a dialogue.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -35,7 +35,7 @@ import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 import 'package:markdown_widget_builder/src/widgets/link_launcher.dart';
 
 /// The `%% Popup` button: [label] on a button that opens [content], written
-/// in markdown, in a dialog headed [title]. A label of `?` makes a round
+/// in markdown, in a dialogue headed [title]. A label of `?` makes a round
 /// help button.
 
 class PopupButton extends StatelessWidget {
@@ -43,7 +43,7 @@ class PopupButton extends StatelessWidget {
   final String title;
   final String content;
 
-  /// Text of the button that closes the dialog.
+  /// Text of the button that closes the dialogue.
 
   final String close;
 

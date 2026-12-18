@@ -1,6 +1,4 @@
-/// Description box widget.
-///
-// Time-stamp: <Friday 2025-12-19 11:29:53 +1100 Graham Williams>
+/// Markdown text in a grey box.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';

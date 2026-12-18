@@ -1,4 +1,4 @@
-/// Tests for the commands a field survey needs.
+/// Tests of the commands a field survey needs.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///

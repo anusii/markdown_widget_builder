@@ -54,11 +54,11 @@ const List<ParamSpec> _buttonParams = [
   ParamSpec('message'),
 ];
 
-/// Buttons that save, submit or hand over the responses, or give answers.
+/// Buttons that save, submit or hand over the responses, or set answers.
 ///
 /// `%% Button(...)` requires nothing. A `Button-Begin` ... `Button-End` block
 /// lists the inputs that must be answered first, one per line, and the
-/// answers to give when it is pressed, one `name = value` per line.
+/// answers to set when it is pressed, one `name = value` per line.
 
 final List<CommandDefinition> buttonCommands = [
   CommandDefinition(
@@ -85,7 +85,7 @@ void _prepareButton(SurveyState state, Invocation call) {
   try {
     state.requiredNames.addAll(parseActionList(call.body).required);
   } on ConditionFormatException {
-    // The render reports it.
+    // Reported when rendering.
   }
 }
 
@@ -95,23 +95,15 @@ void _renderButton(
   List<String> requiredNames,
   List<Assignment> assignments,
 ) {
-  final action = ButtonAction.parse(call['type']!);
-  if (action == null) {
-    throw CommandError(
-      'Unknown button type "${call['type']}". '
-      'Use save, submit, callback or set.',
-    );
-  }
-  final style = ButtonStyleName.parse(call['style']);
-  if (call['style'] != null && style == null) {
-    throw CommandError(
-      'Unknown button style "${call['style']}". '
-      'Use primary, secondary, success or danger.',
-    );
-  }
-  if (!{'yes', 'no'}.contains(call['mark']!.trim())) {
-    throw CommandError('"mark" must be yes or no, not "${call['mark']}".');
-  }
+  final action = call.named('type', ButtonAction.values, what: 'button type')!;
+  final style = call.named(
+    'style',
+    ButtonStyleName.values,
+    what: 'button style',
+  );
+  // Only checks `mark`, which `_prepareButton` has already applied.
+
+  yesOrNo(call, 'mark');
   checkAssignments(ctx, assignments);
   final reviewName = call['review']?.trim();
   final review = reviewName == null ? null : ctx.state.reviewNamed(reviewName);

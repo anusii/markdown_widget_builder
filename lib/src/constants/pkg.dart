@@ -1,6 +1,4 @@
-/// Package-wide constants.
-///
-// Time-stamp: <Sunday 2024-11-17 21:00:31 +1100 Graham Williams>
+/// Package constants: the application details and the asset paths.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -65,6 +63,6 @@ void setMdPath(String newMdPath) {
 
 double screenWidth(BuildContext context) => MediaQuery.of(context).size.width;
 
-// Formatting constants used in the survey page.
+/// The fraction of the screen width that content takes on a page.
 
 const double contentWidthFactor = 0.6;

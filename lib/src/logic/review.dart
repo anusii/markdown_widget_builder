@@ -1,4 +1,4 @@
-/// A summary shown for a check before a button acts.
+/// A summary of the answers, shown for checking before a button acts.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -30,7 +30,7 @@ library;
 
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 
-/// A `%% Review` block: markdown shown in a dialog before a button that
+/// A `%% Review` block: markdown shown in a dialogue before a button that
 /// names it acts, so that the answers can be checked first. In [content],
 /// `{name}` stands for an answer as a [ValueTemplate] has it, so
 /// `{birds:table}` writes out a table of counts.

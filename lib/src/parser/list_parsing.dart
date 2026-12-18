@@ -1,4 +1,4 @@
-/// Parsing of markdown lists used by commands.
+/// Reads the lists that blocks such as dropdowns hold.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -40,10 +40,10 @@ List<String> parseList(String text) {
 }
 
 /// Parses a list whose items may be grouped under headings, as the options
-/// of a dropdown under the values of its parent: a line starting with `- `
-/// is an item, and any other line starts a group named by it, without a
-/// trailing `:`. Items before the first heading belong to no group. Blank
-/// lines are ignored.
+/// of a dropdown are under the values of its parent. A line starting with
+/// `- ` is an item; any other line is a heading that starts a group, named
+/// by the line without any trailing `:`. Items before the first heading
+/// belong to no group. Blank lines are ignored.
 
 List<({String? group, String item})> parseGroupedList(String text) {
   final items = <({String? group, String item})>[];
@@ -65,9 +65,26 @@ List<({String? group, String item})> parseGroupedList(String text) {
 String _stripBullet(String line) =>
     line.startsWith('- ') ? line.substring(2).trim() : line;
 
+/// The items of the list [body], each split into its text and fields (see
+/// [parseItemFields]): grouped under headings when [grouped] (see
+/// [parseGroupedList]), otherwise all in no group.
+
+List<({String? group, String text, Map<String, String> fields})> parseListItems(
+  String body, {
+  bool grouped = false,
+}) => [
+  for (final (:group, :item)
+      in grouped
+          ? parseGroupedList(body)
+          : [for (final item in parseList(body)) (group: null, item: item)])
+    if (parseItemFields(item) case (:final text, :final fields))
+      (group: group, text: text, fields: fields),
+];
+
 /// Splits a list item written `text | key=value | key=value` into its text
-/// and its fields. A part without `=` is added to the text, so a `|` in an
-/// item without fields is kept.
+/// and its fields. A part that is not `key=value`, having no `=` or a key
+/// that is empty or holds a space, stays in the text, so a ` | ` in the
+/// text of an item is kept.
 
 ({String text, Map<String, String> fields}) parseItemFields(String item) {
   final parts = item.split(' | ');

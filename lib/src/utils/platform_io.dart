@@ -1,4 +1,4 @@
-/// Platform utilities for non-web platforms (using dart:io).
+/// Platform functions for platforms other than the web, using `dart:io`.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -35,16 +35,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart'
     show getTemporaryDirectory, getApplicationDocumentsDirectory;
 
-/// Checks if a file exists at the given path.
-/// Returns false on web platform.
+/// Whether a file exists at [path].
 
 Future<bool> fileExists(String path) async {
   final file = File(path);
   return file.exists();
 }
 
-/// Writes bytes to a temporary file and returns the path.
-/// Throws on web platform.
+/// Writes [bytes] to a temporary file named after [filename] and returns
+/// its path.
 ///
 /// The temporary directory may not exist yet (for example in a sandboxed
 /// macOS app), so it is created first. A copy of the same size written
@@ -63,53 +62,46 @@ Future<String> writeBytesToTempFile(String filename, Uint8List bytes) async {
   return tempFile.path;
 }
 
-/// Returns the operating system name.
-/// Returns 'web' on web platform.
+/// The name of the operating system, such as `macos` or `android`.
 
 String getOperatingSystem() {
   return Platform.operatingSystem;
 }
 
-/// Returns the resolved executable path.
-/// Returns empty string on web platform.
+/// The path of the running executable, with links resolved.
 
 String getResolvedExecutable() {
   return Platform.resolvedExecutable;
 }
 
-/// Returns the application documents directory path.
-/// Throws on web platform.
+/// The path of the app's documents directory.
 
 Future<String> getApplicationDocumentsPath() async {
   final docDir = await getApplicationDocumentsDirectory();
   return docDir.path;
 }
 
-/// Checks if a directory exists at the given path.
-/// Returns false on web platform.
+/// Whether a directory exists at [path].
 
 Future<bool> directoryExists(String path) async {
   final dir = Directory(path);
   return dir.exists();
 }
 
-/// Reads a file as a string.
-/// Throws on web platform.
+/// The contents of the file at [path] as text.
 
 Future<String> readFileAsString(String path) async {
   final file = File(path);
   return file.readAsString();
 }
 
-/// Creates a Directory object for watching file changes.
-/// Returns null on web platform.
+/// The changes made within the directory at [path].
 
 Stream<FileSystemEvent>? watchDirectory(String path) {
   return Directory(path).watch();
 }
 
-/// Creates a File object from a path.
-/// Throws on web platform.
+/// A [File] for [path].
 
 File createFile(String path) {
   return File(path);

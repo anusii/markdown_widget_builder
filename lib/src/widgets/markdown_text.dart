@@ -1,6 +1,4 @@
-/// Markdown text formatting.
-///
-// Time-stamp: <Friday 2025-12-19 11:29:14 +1100 Graham Williams>
+/// Ordinary markdown text between commands.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';

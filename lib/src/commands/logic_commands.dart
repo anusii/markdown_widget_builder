@@ -1,4 +1,4 @@
-/// Commands that link widgets: conditional sections and rules.
+/// Commands that link widgets: conditional sections, rules and confirmations.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -38,8 +38,8 @@ import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/widgets/conditional_section.dart';
 
-/// Sections shown only under some condition, and rules that fill in inputs
-/// from other answers.
+/// Sections shown only under some condition, rules that fill in inputs from
+/// other answers, and questions that confirm a change to an answer.
 ///
 /// All of them are declarative: they state how widgets relate, and the
 /// survey state works out the effect whenever an answer changes.
@@ -145,40 +145,38 @@ void _checkValue(InputType type, ValueTemplate value) {
 }
 
 /// Why [value], which refers to no input, cannot be given to an input of
-/// [type], or null when it can.
+/// [type], or null when it can. The message starts with [subject].
 
-String? valueError(InputType type, ValueTemplate value) {
+String? valueError(
+  InputType type,
+  ValueTemplate value, {
+  String subject = 'A rule cannot',
+}) {
   if (!value.isLiteral || valueFromText(type, value.source) != null) {
     return null;
   }
-  final expected = switch (type) {
-    InputType.slider => 'a number',
-    InputType.time => 'a time written as HH:MM, {now}, or "" to clear it',
-    InputType.counts || InputType.timer => '"" to clear it',
-    _ => 'a date written as YYYY-MM-DD, {today}, or "" to clear it',
-  };
-  return 'A rule cannot set %% ${type.command} to "${value.source}": '
-      'give $expected.';
+  return '$subject set %% ${type.command} to "${value.source}": '
+      'give ${expectedText(type, orClear: true)}.';
 }
 
-/// Checks the answers a button or timer gives when pressed: each must name
-/// an input, and a value that refers to no input must suit it.
+/// Checks the answers a button or timer sets when it is pressed or starts:
+/// each must name an input, and a value that refers to no input must suit
+/// it.
 
 void checkAssignments(CommandContext ctx, List<Assignment> assignments) {
   for (final each in assignments) {
     ctx.requireInputs([each.name, ...each.names]);
-    final error = valueError(ctx.state.declaredType(each.name)!, each.value);
-    if (error != null) {
-      throw CommandError(error.replaceFirst('A rule cannot', 'Cannot'));
-    }
+    final error = valueError(
+      ctx.state.declaredType(each.name)!,
+      each.value,
+      subject: 'Cannot',
+    );
+    if (error != null) throw CommandError(error);
   }
 }
 
-/// The question in the `confirm`, `when`, `title`, `yes` and `no`
-/// parameters of [call], or null when it has no `confirm`.
-
 /// The list of a button or timer block: the inputs it requires and the
-/// answers it gives. See [parseActionList].
+/// answers it sets. See [parseActionList].
 
 ({List<String> required, List<Assignment> assignments}) actionListOf(
   Invocation call,
@@ -189,6 +187,11 @@ void checkAssignments(CommandContext ctx, List<Assignment> assignments) {
     throw CommandError('Invalid condition in the list: ${e.message}');
   }
 }
+
+/// The question in the parameter of [call] named [message] (`confirm` by
+/// default) and its `when`, `title`, `yes`, `no` and `style` parameters,
+/// or null when that parameter is omitted. [title] stands in for an omitted
+/// `title`.
 
 Confirmation? confirmationOf(
   CommandContext ctx,

@@ -31,8 +31,6 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
-import 'package:markdown_widget_builder/src/commands/input_commands.dart'
-    show yesOrNo;
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/model/group_option.dart';
 import 'package:markdown_widget_builder/src/model/input_info.dart';
@@ -96,7 +94,7 @@ void _addOption(CommandContext ctx, Invocation call, InputType type) {
       horizontal: yesOrNo(call, 'horizontal'),
     ),
     (options) {
-      // Options marked `checked=yes` are the answer to begin with.
+      // Options marked `checked=yes` are the starting answer.
 
       final checked = [
         for (final option in options)

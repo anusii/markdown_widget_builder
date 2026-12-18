@@ -1,4 +1,4 @@
-/// Tests for what a survey checks with the user and learns from the app.
+/// Tests of what a survey checks with the user and learns from the app.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///

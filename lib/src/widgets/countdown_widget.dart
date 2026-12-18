@@ -41,23 +41,24 @@ import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 /// The words a countdown shows.
 
 class CountdownText {
-  /// On the start button.
+  /// Shown on the start button.
 
   final String start;
 
-  /// On the start button while the count runs.
+  /// Shown on the start button while the count runs.
 
   final String running;
 
-  /// In the bar while the count runs.
+  /// Shown in the bar while the count runs.
 
   final String title;
 
-  /// In the bar, and as the heading of the dialog, when the time is up.
+  /// Shown in the bar, and as the heading of the dialogue, when the time is
+  /// up.
 
   final String done;
 
-  /// In the dialog when the time is up.
+  /// Shown in the dialogue when the time is up.
 
   final String notice;
 
@@ -73,8 +74,8 @@ class CountdownText {
 /// The `%% Timer-Begin` countdown: a button that starts it and, while it
 /// runs, a bar pinned to the top of the survey's scrolling area with the
 /// time left and buttons to pause and cancel it. The bar turns amber in the
-/// last minute and red when the time is up, when a dialog says so and an
-/// alarm sounds.
+/// last minute and red when the time is up, when a dialogue says so and,
+/// with [alarm], an alarm sounds.
 ///
 /// The state of the count is [value], kept with the answers, so that a
 /// count runs on, and ends on time, while the survey is not shown.

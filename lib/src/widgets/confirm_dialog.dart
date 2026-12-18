@@ -1,4 +1,4 @@
-/// Dialogs that ask a question or tell the user something.
+/// Dialogues that ask a question or tell the user something.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -36,7 +36,7 @@ import 'package:markdown_widget_builder/src/logic/review.dart';
 
 /// Asks [confirmation] and returns whether the user went ahead.
 ///
-/// Dialogs open on the navigator nearest the survey, as its menus do, so
+/// Dialogues open on the navigator nearest the survey, as its menus do, so
 /// that an app hosting the survey under a navigator of its own shows them
 /// there.
 

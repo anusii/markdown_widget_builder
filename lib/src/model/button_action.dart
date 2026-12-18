@@ -36,28 +36,15 @@ enum ButtonAction {
 
   save,
 
-  /// Send the responses to a URL as JSON.
-
+  /// Send the responses as JSON to the button's target URL, or without
+  /// one, to the survey's `submitUrl`.
   submit,
 
-  /// Pass the responses to the app's `onSubmit` function, or with a target,
+  /// Pass the responses to the app's `onSubmit` function or, with a target,
   /// to its `onAction` function.
-
   callback,
 
   /// Only give the answers the button lists, and then, with a target, tell
   /// the app's `onAction` function.
-
-  set;
-
-  /// Parses a button type: `save`, `submit`, `callback` or `set`. Returns
-  /// null for anything else.
-
-  static ButtonAction? parse(String text) => switch (text.trim()) {
-    'save' => save,
-    'submit' => submit,
-    'callback' => callback,
-    'set' => set,
-    _ => null,
-  };
+  set,
 }

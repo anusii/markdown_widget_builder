@@ -29,6 +29,7 @@
 library;
 
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -226,7 +227,7 @@ class _LocationFieldState extends State<LocationField> {
   }
 }
 
-/// Type a latitude and longitude, in decimal degrees.
+/// A dialogue for typing a latitude and longitude in decimal degrees.
 
 class _TypeLocation extends StatefulWidget {
   final String? title;

@@ -1,6 +1,4 @@
-/// Markdown widget builder.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// The widget that shows a survey written in markdown, a page at a time.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +39,8 @@ import 'package:markdown_widget_builder/src/parser/page_accumulator.dart'
     show isPageShown;
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
-/// Sets the media path inside the package.
+/// Sets the folder that images, audio and video are read from: a path under
+/// `assets/` for bundled assets, otherwise a folder on disk.
 
 void setMarkdownMediaPath(String newMediaPath) {
   pkg.setMediaPath(newMediaPath);
@@ -54,7 +54,7 @@ void setMarkdownMediaPath(String newMediaPath) {
 /// `%% PageBreak(when=...)` is skipped while its condition does not hold.
 
 class MarkdownWidgetBuilder extends StatefulWidget {
-  /// The markdown content containing custom commands to render.
+  /// The markdown of the survey, with its `%%` commands.
 
   final String content;
 

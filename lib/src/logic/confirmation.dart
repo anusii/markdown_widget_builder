@@ -30,8 +30,8 @@ library;
 
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 
-/// A question to ask before something happens, such as `%% Confirm` asks
-/// before an answer changes and a button with `confirm` asks before it acts.
+/// A question to ask before something happens, as `%% Confirm` asks before
+/// an answer changes and a button with `confirm` asks before it acts.
 /// If the user says no, nothing happens.
 
 class Confirmation {

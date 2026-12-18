@@ -1,6 +1,4 @@
-/// Audio playback widget.
-///
-// Time-stamp: <Tuesday 2024-11-12 20:23:32 +1100 Graham Williams>
+/// An audio player for a file in the media folder.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,6 +25,7 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'dart:async';

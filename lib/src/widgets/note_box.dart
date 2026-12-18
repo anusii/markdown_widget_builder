@@ -37,21 +37,7 @@ import 'package:markdown_widget_builder/src/widgets/markdown_text.dart';
 
 /// How a `%% Note` looks.
 
-enum NoteStyle {
-  plain,
-  info,
-  warning,
-  error;
-
-  /// The style named [text], or null for an unknown name.
-
-  static NoteStyle? parse(String text) {
-    for (final style in values) {
-      if (style.name == text.trim()) return style;
-    }
-    return null;
-  }
-}
+enum NoteStyle { plain, info, warning, error }
 
 /// The markdown of a `%% Note`, with the answers it shows already put in:
 /// as ordinary text when [style] is plain, otherwise in a box with an icon

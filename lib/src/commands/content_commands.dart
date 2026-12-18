@@ -1,4 +1,4 @@
-/// Commands for media, timers, spacing and page breaks.
+/// Commands for media, timers, slots, spacing and page breaks.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -35,7 +35,6 @@ import 'package:markdown_widget_builder/src/commands/logic_commands.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/timer_value.dart';
-import 'package:markdown_widget_builder/src/utils/parse_time_string.dart';
 import 'package:markdown_widget_builder/src/widgets/audio_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
 import 'package:markdown_widget_builder/src/widgets/countdown_widget.dart';
@@ -116,8 +115,8 @@ final List<CommandDefinition> contentCommands = [
   ),
 ];
 
-/// A new page, shown only while `when` holds, if given: a page that is not
-/// needed for the answers given is skipped.
+/// Starts a new page. With `when`, the page is shown only while the
+/// condition holds, so a page not needed for the answers given is skipped.
 
 void _renderPageBreak(CommandContext ctx, Invocation call) {
   final when = call.condition('when');
@@ -130,7 +129,7 @@ void _renderPageBreak(CommandContext ctx, Invocation call) {
   ctx.page.pageBreak(isShown: () => when.holds(state));
 }
 
-/// The file name in `file`. It may not contain a line break, which is what
+/// The file name in `file`. It must not contain a line break, which is what
 /// `\n` in a Windows-style path such as `photos\new.jpg` becomes.
 
 String _fileName(Invocation call) {
@@ -144,13 +143,13 @@ String _fileName(Invocation call) {
   return name;
 }
 
-/// The height of one line of text, used by `EmptyLine`.
+/// The height of one line of text, used by `EmptyLine` and `Spacer`.
 
 double _lineHeight(CommandContext ctx) =>
     DefaultTextStyle.of(ctx.context).style.fontSize ?? 16;
 
-/// Blank space. In a row it is horizontal, [size] wide (a percentage, pixels
-/// or `auto`, the default); elsewhere it is vertical, [size] pixels high
+/// Blank space. In a row it is horizontal, `size` wide (a percentage, pixels
+/// or `auto`, the default); elsewhere it is vertical, `size` pixels high
 /// (one line by default).
 
 void _renderSpacer(CommandContext ctx, Invocation call) {
@@ -192,35 +191,17 @@ void _renderSlot(CommandContext ctx, Invocation call) {
 }
 
 void _renderTimer(CommandContext ctx, Invocation call) {
-  final seconds = parseTimeString(call['time']!);
-  if (seconds == null) {
-    throw CommandError(
-      'Invalid time "${call['time']}". '
-      'Write it like 1h30m0s, 45m, 30s or 90.',
-    );
-  }
-  ctx.page.add(TimerWidget(totalSeconds: seconds));
+  ctx.page.add(TimerWidget(totalSeconds: call.duration('time')!));
 }
 
 /// `%% Timer-Begin(name, time, ...)`: a button that starts a countdown once
-/// the inputs listed are answered, giving the answers listed as
-/// `- name = value` as it starts.
+/// the inputs listed are answered, setting the answers listed as
+/// `- name = value` when it starts.
 
 void _renderCountdown(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
-  final seconds = parseTimeString(call['time']!);
-  if (seconds == null || seconds <= 0) {
-    throw CommandError(
-      'Invalid time "${call['time']}". Write it like 5m, 1h30m or 90.',
-    );
-  }
-  final alarm = switch (call['alarm']!.trim()) {
-    'yes' => true,
-    'no' => false,
-    final other => throw CommandError(
-      '"alarm" must be yes or no, not "$other".',
-    ),
-  };
+  final seconds = call.duration('time')!;
+  final alarm = yesOrNo(call, 'alarm');
   final (:required, :assignments) = actionListOf(call);
   ctx.requireInputs(required);
   checkAssignments(ctx, assignments);

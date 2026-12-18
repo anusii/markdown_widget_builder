@@ -1,4 +1,4 @@
-/// Scanner that finds %% commands and splits their arguments.
+/// Finds `%%` commands and splits their arguments.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -56,7 +56,7 @@ class CommandToken {
 
   final List<Argument> args;
 
-  /// Span of the command in the source.
+  /// Offsets of the command in the source; [end] is exclusive.
 
   final int start;
   final int end;
@@ -175,8 +175,9 @@ int _errorEnd(String source, int from) {
 /// - Brackets may be nested, so `Yes (daily)` needs no escaping.
 /// - A value may be quoted with `"` or `'`, but only when the quote is its
 ///   first character; `Don't know` needs no escaping.
-/// - Runs of spaces and line breaks become one space; unquoted values are
-///   trimmed.
+/// - Unquoted values are trimmed, and runs of spaces and line breaks in
+///   them become one space. In quotes, spaces are kept as written, but a
+///   run that holds a line break becomes one space.
 /// - `key=value` names a parameter when `key` is a plain identifier. `==`
 ///   never does, so a condition such as `smoker == yes` needs no quotes.
 /// - The list may span lines but not a blank line or another `%%` command.
@@ -282,7 +283,8 @@ class _ArgumentScanner {
 
   bool _isSpace(String c) => c == ' ' || c == '\t' || c == '\n' || c == '\r';
 
-  /// True at a line break followed by an empty (or whitespace-only) line.
+  /// Whether the scanner is at a line break followed by an empty or
+  /// whitespace-only line.
 
   bool _atBlankLine() {
     if (s[i] != '\n') return false;

@@ -35,7 +35,8 @@ import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// [children] in a box with a [title] bar, on a background of [colour] if
 /// given. Tapping the title folds the box away and opens it again; it
-/// starts folded when [collapsed].
+/// starts folded when [collapsed]. A box with a blank title has no bar and
+/// is always open.
 
 class GroupBox extends StatefulWidget {
   final String title;

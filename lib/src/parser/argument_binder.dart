@@ -30,13 +30,15 @@ library;
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
 import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
 
 /// Matches [args] to the parameters of [definition].
 ///
-/// Positional values come first, in the documented order; named values
-/// (`key=value`) may follow in any order. An empty unquoted value counts as
-/// omitted. Omitted parameters take their fallback, if any. A parameter
-/// marked [ParamSpec.quoted] must be given in quotes.
+/// Positional values come first, in the order of the parameters; named
+/// values (`key=value`) may follow in any order. An empty unquoted value
+/// counts as omitted, and an omitted parameter takes its fallback, if any.
+/// A non-empty value of a parameter marked [ParamSpec.quoted] must be given
+/// in quotes.
 ///
 /// Throws a [CommandError] describing the first problem found.
 
@@ -100,7 +102,7 @@ Map<String, String> bindArguments(
   return values;
 }
 
-/// Explains that [arg] must be quoted, showing it written with quotes.
+/// Explains that [arg] must be quoted, showing it written in quotes.
 
 String _unquoted(CommandDefinition definition, ParamSpec param, Argument arg) {
   final key = arg.key == null ? '' : '${arg.key}=';
@@ -109,13 +111,15 @@ String _unquoted(CommandDefinition definition, ParamSpec param, Argument arg) {
       'Usage: ${definition.usage}';
 }
 
+/// Explains that the key of [arg] is not a parameter of [definition],
+/// suggesting what was probably meant.
+
 String _unknownParam(CommandDefinition definition, Argument arg) {
   final key = arg.key!;
-  final lower = key.toLowerCase();
-  final match = definition.params.where((p) => p.name.toLowerCase() == lower);
+  final match = sameButCase(key, definition.params.map((p) => p.name));
   final String hint;
-  if (match.isNotEmpty) {
-    hint = 'Did you mean "${match.first.name}"? ';
+  if (match != null) {
+    hint = 'Did you mean "$match"? ';
   } else if (definition.params.any((p) => p.name == 'when')) {
     // Most likely a condition written with `=`, such as `smoker = yes`.
 

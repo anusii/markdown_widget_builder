@@ -38,8 +38,10 @@ import 'package:markdown_widget_builder/src/commands/option_commands.dart';
 import 'package:markdown_widget_builder/src/commands/record_commands.dart';
 import 'package:markdown_widget_builder/src/commands/table_commands.dart';
 import 'package:markdown_widget_builder/src/commands/text_commands.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
 
-/// Every command the parser understands. Add new definitions here.
+/// Every command the parser understands, gathered from the lists of each
+/// kind of command. A new list of definitions is added here.
 
 final List<CommandDefinition> _allCommands = [
   ...inputCommands,
@@ -52,6 +54,12 @@ final List<CommandDefinition> _allCommands = [
   ...tableCommands,
   ...recordCommands,
 ];
+
+/// Every command the parser understands, for tools that list them.
+
+final List<CommandDefinition> commandDefinitions = List.unmodifiable(
+  _allCommands,
+);
 
 final Map<String, CommandDefinition> _oneLine = {
   for (final c in _allCommands)
@@ -67,31 +75,39 @@ final Map<String, CommandDefinition> _blocks = {
 
 enum CommandPart { oneLine, begin, end }
 
-/// The definition named by a token's name, e.g. `Slider` or `Hidden-Begin`,
-/// and which part of the command the token is.
+/// The definition named by [name], such as `Slider` or `Hidden-Begin`, and
+/// which part of the command [name] is.
 ///
 /// Throws a [CommandError] for an unknown name. Names are case-sensitive.
 
-({CommandDefinition definition, CommandPart part}) findCommand(String name) {
-  final CommandPart part;
-  final String base;
+({CommandDefinition definition, CommandPart part}) findCommand(String name) =>
+    tryFindCommand(name) ?? (throw CommandError(_unknown(name)));
 
-  if (name.endsWith('-Begin')) {
-    part = CommandPart.begin;
-    base = name.substring(0, name.length - '-Begin'.length);
-  } else if (name.endsWith('-End')) {
-    part = CommandPart.end;
-    base = name.substring(0, name.length - '-End'.length);
-  } else {
-    part = CommandPart.oneLine;
-    base = name;
-  }
+/// The definition named by [name] and which part of the command [name] is,
+/// as [findCommand] gives them, or null for an unknown name.
 
+({CommandDefinition definition, CommandPart part})? tryFindCommand(
+  String name,
+) {
+  final (:base, :part) = _split(name);
   final definition = part == CommandPart.oneLine
       ? _oneLine[base]
       : _blocks[base];
-  if (definition == null) throw CommandError(_unknown(name, base, part));
-  return (definition: definition, part: part);
+  return definition == null ? null : (definition: definition, part: part);
+}
+
+/// [name] without `-Begin` or `-End`, and which part it names.
+
+({String base, CommandPart part}) _split(String name) {
+  for (final (suffix, part) in const [
+    ('-Begin', CommandPart.begin),
+    ('-End', CommandPart.end),
+  ]) {
+    if (name.endsWith(suffix)) {
+      return (base: name.substring(0, name.length - suffix.length), part: part);
+    }
+  }
+  return (base: name, part: CommandPart.oneLine);
 }
 
 // Heading and alignment names from before 0.0.14, such as `H2Center` or
@@ -103,17 +119,15 @@ final RegExp _retiredAlignment = RegExp(
 
 /// Explains why [name] is not a command, suggesting what was probably meant.
 
-String _unknown(String name, String base, CommandPart part) {
-  final lower = name.toLowerCase();
-  final candidates = [
+String _unknown(String name) {
+  final (:base, :part) = _split(name);
+  final match = sameButCase(name, [
     ..._oneLine.keys,
     for (final block in _blocks.keys) ...['$block-Begin', '$block-End'],
-  ];
-  for (final candidate in candidates) {
-    if (candidate.toLowerCase() == lower) {
-      return 'Unknown command "$name". Did you mean "$candidate"? '
-          'Command names are case-sensitive.';
-    }
+  ]);
+  if (match != null) {
+    return 'Unknown command "$name". Did you mean "$match"? '
+        'Command names are case-sensitive.';
   }
 
   final retired = _retiredAlignment.firstMatch(base);

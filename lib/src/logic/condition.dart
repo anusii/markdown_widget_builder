@@ -111,7 +111,8 @@ final class Answered extends Condition {
 ///   both are numbers of the same size. Ordering (`<`, `>`) needs numbers,
 ///   or times of day written as HH:MM or HH:MM:SS.
 /// - A time: compared as a time of day.
-/// - A table of counts: answered while any count is above 0.
+/// - A table of counts: `contains` holds while the row named has a count
+///   above 0.
 /// - A slider: compared as a number.
 /// - A calendar: compared as a date written as YYYY-MM-DD.
 /// - A checkbox group: `==` holds while that option is ticked, `!=` while
@@ -140,7 +141,8 @@ final class Comparison extends Condition {
   @override
   Set<String> get names => {
     name,
-    for (final value in values) ...ValueTemplate(value).names,
+    for (final value in values)
+      if (value.contains('{')) ...ValueTemplate(value).names,
   };
 
   @override

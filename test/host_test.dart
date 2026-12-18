@@ -1,4 +1,4 @@
-/// Tests for starting a survey with answers, reporting changes and slots.
+/// Tests of starting a survey with answers, reporting changes and slots.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///

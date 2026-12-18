@@ -32,11 +32,12 @@ import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/logic/condition_parser.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
 
 /// `- name = value` in the list of a button or timer: when it is pressed,
 /// input [name] is given [value], in which `{other}` stands for the answer
 /// to `other`, `{today}` for the date and `{now}` for the time. Written
-/// `- name = value when condition`, it is given only while [when] holds.
+/// `- name = value when condition`, it is given only if [when] then holds.
 
 class Assignment {
   final String name;
@@ -54,19 +55,36 @@ class Assignment {
 }
 
 // `name = value`, where name is a valid input name.
+
 final RegExp _assignment = RegExp(
-  r'^([\p{L}\p{N}_.\-]+)\s*=\s*(.*)$',
+  '^([$nameChars]+)\\s*=\\s*(.*)\$',
   unicode: true,
 );
 
 // The word that starts the condition of an assignment.
+
 final RegExp _when = RegExp(r'\swhen\s');
+
+/// One line of the list of a button or timer, as written: the [name] of an
+/// input that must be answered first or, with a [value], the answer to give
+/// it, perhaps only [when] a condition holds.
+
+typedef ActionLine = ({String name, String? value, String? when});
+
+/// Reads one line of the list of a button or timer. A value in quotes loses
+/// them, so `""` is empty; a value that contains the word "when" must be
+/// quoted.
+
+ActionLine readActionLine(String line) {
+  final match = _assignment.firstMatch(line.trim());
+  if (match == null) return (name: line.trim(), value: null, when: null);
+  final (value, condition) = _splitWhen(match.group(2)!.trim());
+  return (name: match.group(1)!, value: value, when: condition);
+}
 
 /// The list of a button or timer: the names of inputs that must be answered
 /// first, one per line, and the answers to give, one `name = value` per
-/// line, each perhaps followed by `when condition`. A value in quotes loses
-/// them, so `""` is empty; a value that contains the word "when" must be
-/// quoted.
+/// line, each perhaps followed by `when condition` (see [readActionLine]).
 ///
 /// Throws a [ConditionFormatException] for a condition that cannot be read.
 
@@ -76,15 +94,16 @@ final RegExp _when = RegExp(r'\swhen\s');
   final required = <String>[];
   final assignments = <Assignment>[];
   for (final item in parseList(body)) {
-    final match = _assignment.firstMatch(item);
-    if (match == null) {
-      required.add(item);
+    final line = readActionLine(item);
+    final value = line.value;
+    if (value == null) {
+      required.add(line.name);
       continue;
     }
-    final (value, condition) = _splitWhen(match.group(2)!.trim());
+    final condition = line.when;
     assignments.add(
       Assignment(
-        match.group(1)!,
+        line.name,
         ValueTemplate(value),
         when: condition == null ? null : parseCondition(condition),
       ),
@@ -93,7 +112,8 @@ final RegExp _when = RegExp(r'\swhen\s');
   return (required: required, assignments: assignments);
 }
 
-/// [text] as its value, without quotes, and its condition, if any.
+/// [text] split into its value, without quotes, and its condition, if any.
+/// A quote left open, or followed by anything but `when`, is kept.
 
 (String, String?) _splitWhen(String text) {
   final quote = text.isEmpty ? '' : text[0];

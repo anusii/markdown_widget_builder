@@ -1,4 +1,4 @@
-/// Block commands: menus, descriptions, rows and cells.
+/// Block commands such as menus, descriptions, reviews, groups and rows.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -31,15 +31,13 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
-import 'package:markdown_widget_builder/src/commands/input_commands.dart'
-    show yesOrNo;
-import 'package:markdown_widget_builder/src/commands/record_commands.dart'
-    show colourOf;
 import 'package:markdown_widget_builder/src/logic/review.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
 import 'package:markdown_widget_builder/src/model/cell_width.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
+import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
+import 'package:markdown_widget_builder/src/parser/markdown_sections.dart';
 import 'package:markdown_widget_builder/src/widgets/conditional_section.dart';
 import 'package:markdown_widget_builder/src/widgets/description_box.dart';
 import 'package:markdown_widget_builder/src/widgets/group_box.dart';
@@ -49,9 +47,9 @@ import 'package:markdown_widget_builder/src/widgets/popup_button.dart';
 import 'package:markdown_widget_builder/src/widgets/row_layout.dart';
 
 /// Blocks written as `%% Name-Begin` ... `%% Name-End`. Each wraps several
-/// lines of content or a list. `Dropdown`, the block form of `Button` and
-/// the conditional sections `Hidden` and `Show` are defined with the other
-/// inputs, buttons and logic commands.
+/// lines of content or a list. Other blocks, such as `Dropdown`, the block
+/// forms of `Button` and `Timer`, the conditional sections `Hidden` and
+/// `Show`, `Repeat` and `List`, are defined with commands of their kind.
 
 final List<CommandDefinition> blockCommands = [
   const CommandDefinition.block('Menu', render: _renderMenu),
@@ -118,33 +116,36 @@ final List<CommandDefinition> blockCommands = [
   ),
 ];
 
-/// A menu of the `## Title` sections below it. At the top level, the menu
-/// ends the page: the sections are opened through it.
+/// A menu of `## Title` sections of the document. At the top level, nothing
+/// after the menu is rendered: the sections are opened through it.
 
 void _renderMenu(CommandContext ctx, Invocation call) {
   ctx.page.add(
     MenuWidget(
-      menuContent: call.body,
-      fullContent: ctx.config.fullContent,
-      onMenuItemSelected: (title, content) =>
-          ctx.config.onMenuItemSelected?.call(title, content),
+      items: [
+        for (final (:item, group: _) in parseGroupedList(call.body)) item,
+      ],
+      onSelected: (title) => ctx.config.onMenuItemSelected?.call(
+        title,
+        markdownSection(ctx.config.fullContent, title),
+      ),
     ),
   );
   if (ctx.isTopLevel) ctx.stop();
 }
 
-/// Questions in a titled box, on a background of `colour` if given, which
-/// may be folded away. The title may show answers, as `{name}`.
+/// Questions in a titled box that can be collapsed, on a background of
+/// `colour` if given. The title may show answers, written `{name}`.
 
 void _renderGroup(CommandContext ctx, Invocation call) {
   final title = ValueTemplate(call['title'] ?? '');
   ctx.requireInputs(title.names);
   ctx.state.watch(title.names);
-  final widgets = _onePage(ctx.parseNested(call.body), 'Group');
+  final widgets = onePage(ctx.parseNested(call.body), 'Group');
   ctx.page.add(
     GroupBox(
       title: title.render(ctx.state).trim(),
-      colour: colourOf(call, 'colour'),
+      colour: call.colour('colour'),
       collapsed: yesOrNo(call, 'collapsed'),
       children: widgets,
     ),
@@ -152,15 +153,11 @@ void _renderGroup(CommandContext ctx, Invocation call) {
 }
 
 /// Markdown that shows answers as they change, written `{name}` as in a
-/// review: `plain`, or in a box for `info`, `warning` or `error`.
+/// review. The `style` is `plain`, or `info`, `warning` or `error` for a
+/// box.
 
 void _renderNote(CommandContext ctx, Invocation call) {
-  final style =
-      NoteStyle.parse(call['style']!) ??
-      (throw CommandError(
-        'Unknown note style "${call['style']}". Use plain, info, warning '
-        'or error.',
-      ));
+  final style = call.named('style', NoteStyle.values, what: 'note style')!;
   final content = ValueTemplate(call.body);
   ctx.requireInputs(content.names);
   ctx.state.watch(content.names);
@@ -174,7 +171,7 @@ void _renderNote(CommandContext ctx, Invocation call) {
 void _renderRow(CommandContext ctx, Invocation call) {
   final gap = call.pixels('gap')!;
   final align = _verticalAlignment(call);
-  final widgets = _onePage(ctx.parseNested(call.body, inRow: true), 'Row');
+  final widgets = onePage(ctx.parseNested(call.body, inRow: true), 'Row');
   if (widgets.isEmpty) {
     throw const CommandError(
       'A row needs at least one widget between "%% Row-Begin" and '
@@ -221,7 +218,7 @@ void _renderCell(CommandContext ctx, Invocation call) {
     );
   }
   final width = call.width('width')!;
-  final widgets = _onePage(ctx.parseNested(call.body), 'Cell');
+  final widgets = onePage(ctx.parseNested(call.body), 'Cell');
   ctx.page.add(
     RowCell(
       width: width,
@@ -233,34 +230,16 @@ void _renderCell(CommandContext ctx, Invocation call) {
   );
 }
 
-/// The widgets of [pages], which must not contain a page break, since a
-/// row cannot be split across pages.
-
-List<Widget> _onePage(List<List<Widget>> pages, String block) {
-  if (pages.length > 1) {
-    throw CommandError(
-      '"%% PageBreak" cannot be used between "%% $block-Begin" and '
-      '"%% $block-End".',
-    );
-  }
-  return pages.isEmpty ? const [] : pages.single;
-}
-
 /// The vertical alignment in `align`: `top`, `center` or `bottom`.
 
-CrossAxisAlignment _verticalAlignment(Invocation call) {
-  final value = call['align']!;
-  return switch (value.trim()) {
-    'top' => CrossAxisAlignment.start,
-    'center' => CrossAxisAlignment.center,
-    'bottom' => CrossAxisAlignment.end,
-    _ => throw CommandError(
-      'Unknown alignment "$value". Use top, center or bottom.',
-    ),
-  };
-}
+CrossAxisAlignment _verticalAlignment(Invocation call) =>
+    call.choice('align', const {
+      'top': CrossAxisAlignment.start,
+      'center': CrossAxisAlignment.center,
+      'bottom': CrossAxisAlignment.end,
+    }, what: 'alignment')!;
 
-/// A `%% Review` is found before anything is rendered, so that a button
+/// Defines a `%% Review` before anything is rendered, so that a button
 /// above it may name it.
 
 void _prepareReview(SurveyState state, Invocation call) => state.defineReview(
@@ -283,7 +262,8 @@ void _renderReview(CommandContext ctx, Invocation call) {
   for (final MapEntry(key: input, value: formats)
       in review.content.formats.entries) {
     // The formats of some inputs, such as the fields of a dropdown's
-    // options or the questions of a repeat, depend on what they hold.
+    // options or the questions of a repeat, depend on what they hold, so
+    // are not checked here.
 
     final offered = valueFormats[ctx.state.declaredType(input)];
     if (offered == null) continue;

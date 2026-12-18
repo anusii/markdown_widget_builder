@@ -113,7 +113,8 @@ class SearchField extends StatelessWidget {
   }
 }
 
-/// The options, narrowed to those whose text holds every word typed.
+/// A dialogue listing the options, narrowed to those whose value or label
+/// holds every word typed.
 
 class _SearchDialog extends StatefulWidget {
   final String? title;

@@ -1,6 +1,4 @@
-/// Time parser for countdown timer widgets.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// Reads lengths of time such as `5m` or `1h30m` as seconds.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,17 +25,18 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 final RegExp _units = RegExp(
   r'^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$',
 );
 
-/// Parses a duration and returns the total number of seconds, or null if the
-/// text is not a valid, non-zero duration.
+/// The length of time in [timeString] in seconds, or null if it is not a
+/// valid length above 0.
 ///
-/// Accepted forms: "1h30m45s", "1h 30m 45s", "45m", "30s", or a plain number
-/// of seconds such as "90". Units are lower-case.
+/// Accepted forms: `1h30m45s`, `1h 30m 45s`, `45m`, `30s`, or a plain number
+/// of seconds such as `90`. Units are lower-case.
 
 int? parseTimeString(String timeString) {
   final text = timeString.trim();

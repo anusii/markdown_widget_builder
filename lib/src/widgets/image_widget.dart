@@ -1,6 +1,4 @@
-/// Image widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// An image from the media folder.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///

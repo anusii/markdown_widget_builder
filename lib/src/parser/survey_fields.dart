@@ -28,11 +28,9 @@
 
 library;
 
-import 'package:markdown_widget_builder/src/commands/command.dart';
-import 'package:markdown_widget_builder/src/commands/registry.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
-import 'package:markdown_widget_builder/src/parser/argument_binder.dart';
-import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
+import 'package:markdown_widget_builder/src/parser/syntax_tree.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
 
 /// One input of a survey, as [surveyFields] finds it.
 
@@ -64,71 +62,44 @@ class SurveyField {
   String toString() => fields.isEmpty ? name : '$name(${fields.join(', ')})';
 }
 
-/// The inputs whose answers [content] outputs, in document order, each
-/// once: e.g. to lay out a table of many surveys' answers. Variables with
-/// `output=no` are left out. Commands that cannot be read are skipped, as
-/// they show an error box instead of an input.
+/// The inputs whose answers [content] outputs, in document order and each
+/// listed once, for example to lay out a table of many surveys' answers.
+/// Variables with `output=no` are left out. Commands that cannot be read
+/// are skipped, as they show an error box instead of an input.
 
 List<SurveyField> surveyFields(String content) {
-  final tokens = tokenize(content);
   final fields = <SurveyField>[];
-  final seen = <String>{};
-
-  for (var i = 0; i < tokens.length; i++) {
-    final token = tokens[i];
-    if (token.error != null) continue;
-    try {
-      final found = findCommand(token.name);
-      if (found.part == CommandPart.end) continue;
-      final definition = found.definition;
-      var body = '';
-      int? end;
-      if (found.part == CommandPart.begin) {
-        end = _matchingEnd(tokens, i, definition.name);
-        if (end == null) continue;
-        body = content.substring(token.end, tokens[end].start);
-      }
-      final args = bindArguments(definition, token.args);
-      final name = args['name']?.trim();
-      final input = definition.input;
-      if (input != null &&
-          name != null &&
-          isIdentifier(name) &&
-          !(input == InputType.variable && args['output']?.trim() == 'no') &&
-          seen.add(name)) {
-        fields.add(
-          SurveyField(
-            name,
-            input.command,
-            label: args['label'],
-            fields: input == InputType.repeat ? surveyFields(body) : const [],
-          ),
-        );
-      }
-      if (end != null && (!definition.parsesBody || input != null)) i = end;
-    } on CommandError {
-      continue;
-    }
-  }
+  _addFields(content, fields, <String>{});
   return fields;
 }
 
-/// The index of the `-End` token that closes the block opened at [begin].
+/// Adds the inputs of [content] to [fields], except those already in
+/// [seen], and adds their names to [seen].
 
-int? _matchingEnd(List<CommandToken> tokens, int begin, String name) {
-  var depth = 0;
-  for (var i = begin; i < tokens.length; i++) {
-    final token = tokens[i];
-    if (token.error != null) continue;
-    try {
-      final found = findCommand(token.name);
-      if (found.part == CommandPart.oneLine) continue;
-      if (found.definition.name != name) continue;
-      depth += found.part == CommandPart.begin ? 1 : -1;
-      if (depth == 0) return i;
-    } on CommandError {
-      continue;
+void _addFields(String content, List<SurveyField> fields, Set<String> seen) {
+  for (final node in parseDocument(content)) {
+    if (node is! CommandNode) continue;
+    final CommandNode(:definition, :arguments, :body) = node;
+    final name = arguments['name']?.trim();
+    final input = definition.input;
+    if (input != null &&
+        name != null &&
+        isIdentifier(name) &&
+        !(input == InputType.variable && arguments['output']?.trim() == 'no') &&
+        seen.add(name)) {
+      fields.add(
+        SurveyField(
+          name,
+          input.command,
+          label: arguments['label'],
+          fields: input == InputType.repeat
+              ? surveyFields(body ?? '')
+              : const [],
+        ),
+      );
+    }
+    if (body != null && definition.parsesBody && input == null) {
+      _addFields(body, fields, seen);
     }
   }
-  return null;
 }

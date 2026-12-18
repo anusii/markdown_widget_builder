@@ -1,6 +1,4 @@
-/// An example of loading a markdown with 4 surveys and rendering them.
-///
-// Time-stamp: <Tuesday 2025-08-26 11:58:24 +1000 Graham Williams>
+/// An example app that loads a markdown file of surveys and shows them.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -38,7 +36,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/markdown_widget_builder.dart';
 
-/// Where the Submit buttons without a URL of their own send the answers.
+/// Where `submit` buttons without a URL of their own send the answers.
 /// Start the test server with `make server`.
 
 const String _submitUrl = 'http://127.0.0.1:8081/receive-json';
@@ -89,21 +87,19 @@ class _MarkdownExamplePageState extends State<MarkdownExamplePage> {
         'media': {'path': ''},
       };
 
-      // Load the config from assets.
-
       final config = await loadConfigFromAssets(
         onError: (msg) => _showErrorDialog(msg),
         configMapFromApi: fallbackMap,
       );
 
-      // Set the media path (if present) or fallback to assets.
+      // Use the configured media folder if it exists, otherwise the default.
 
       await loadMediaFiles(
         config.media.path,
         onError: (msg) => _showErrorDialog(msg),
       );
 
-      // Load the markdown content (or fallback).
+      // Use the configured markdown file if it exists, otherwise the asset.
 
       final content = await loadMarkdownContent(
         config.markdown.path,
@@ -111,8 +107,8 @@ class _MarkdownExamplePageState extends State<MarkdownExamplePage> {
       );
       setState(() => _markdownContent = content);
 
-      // Watch file changes (if local path is valid and not on web).
-      // watchFileChanges returns null on web or if file watching is unavailable.
+      // Show the survey again whenever its markdown file changes on disk.
+      // `watchFileChanges` returns null where watching is unavailable.
 
       if (!kIsWeb) {
         final interpretedPath = await interpretPath(config.markdown.path);
@@ -131,7 +127,7 @@ class _MarkdownExamplePageState extends State<MarkdownExamplePage> {
     }
   }
 
-  /// Show error dialogue.
+  /// Shows [message] in an error dialogue.
 
   void _showErrorDialog(String message) {
     if (!mounted) return;
@@ -161,13 +157,9 @@ class _MarkdownExamplePageState extends State<MarkdownExamplePage> {
 
   @override
   Widget build(BuildContext context) {
-    // If still loading config, show a loading indicator.
-
     if (_isLoadingConfig) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-
-    // If loading config had an error, show an error message.
 
     if (_configLoadError != null) {
       return Scaffold(
@@ -175,8 +167,6 @@ class _MarkdownExamplePageState extends State<MarkdownExamplePage> {
         body: Center(child: Text('Error: $_configLoadError')),
       );
     }
-
-    // If config is successfully loaded, show main UI.
 
     return Scaffold(
       appBar: AppBar(title: const Text(_pageTitle)),

@@ -1,4 +1,4 @@
-/// Tests for repeats, numbers, locations, notes, groups and conditional pages.
+/// Tests of repeats, numbers, locations, notes, groups and page conditions.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -315,7 +315,7 @@ void main() {
     ]);
     expect(host.answers['extra'], [<String, dynamic>{}]);
 
-    // The location is not drawn; where it cannot be found, as here, it is
+    // The location is not shown; where it cannot be found, as here, it is
     // left empty.
 
     expect(find.text('Survey location'), findsNothing);

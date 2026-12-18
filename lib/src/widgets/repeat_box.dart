@@ -35,9 +35,9 @@ import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 import 'package:markdown_widget_builder/src/widgets/group_box.dart';
 
 /// The records of a `%% Repeat`, shown one at a time as Survey123 shows
-/// them: a bar with the record's [titles] and its number, buttons to go to
-/// the record before or after, add a record or delete the one shown, and
-/// below it the questions of the record shown.
+/// them: a bar with the title and number of the record shown and buttons
+/// to go to the record before or after or delete the one shown, the
+/// questions of the record shown, and a button to add a record.
 
 class RepeatBox extends StatelessWidget {
   /// The title of each record.

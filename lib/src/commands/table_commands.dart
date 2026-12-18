@@ -68,27 +68,23 @@ final List<CommandDefinition> tableCommands = [
   ),
 ];
 
-/// The list in [call], read from its body: one item per `- ` line, grouped
-/// under the values of its parent if it has one.
+/// The list in [call], read from its body: one item per line, grouped under
+/// the values of its parent if it has one (see [parseGroupedList]).
 
 NamedList _readList(Invocation call) {
   final name = call.identifier('name');
   final parent = call['parent'] == null ? null : call.identifier('parent');
   final items = [
-    for (final (:group, :item)
-        in parent == null
-            ? [
-                for (final item in parseList(call.body))
-                  (group: null, item: item),
-              ]
-            : parseGroupedList(call.body))
-      if (parseItemFields(item) case (:final text, :final fields))
-        ListItem(text, fields: fields, group: group),
+    for (final (:group, :text, :fields) in parseListItems(
+      call.body,
+      grouped: parent != null,
+    ))
+      ListItem(text, fields: fields, group: group),
   ];
   return NamedList(name, items, parent: parent);
 }
 
-/// Lists are known before anything is rendered, so that a table may use a
+/// Defines the list before anything is rendered, so that a table may use a
 /// list written below it.
 
 void _prepareList(SurveyState state, Invocation call) =>
@@ -105,10 +101,7 @@ void _renderList(CommandContext ctx, Invocation call) {
     );
   }
   if (list.parent case final String parent) {
-    if (parent == list.name) {
-      throw const CommandError('A list cannot be its own parent.');
-    }
-    ctx.requireInputs([parent]);
+    requireParent(ctx, list.name, parent, what: 'list');
   }
 }
 
@@ -134,11 +127,7 @@ void _renderCounts(CommandContext ctx, Invocation call) {
   final columnsList = _list(ctx, call, 'columns');
   final addList = call['add'] == null ? null : _list(ctx, call, 'add');
   final arrows = call.condition('arrows');
-  final warnText = call['warn'];
-  final warn = warnText == null ? null : int.tryParse(warnText.trim());
-  if (warnText != null && (warn == null || warn < 0)) {
-    throw CommandError('"warn" must be a whole number, not "$warnText".');
-  }
+  final warn = call.wholeNumber('warn');
   final parents = {
     for (final list in [rowsList, columnsList, ?addList]) ?list.parent,
   };
@@ -158,8 +147,8 @@ void _renderCounts(CommandContext ctx, Invocation call) {
   ];
   List<ListItem> columnsIn(ConditionScope scope) => columnsList.itemsIn(scope);
 
-  // The rows and columns belong to the answers of their lists' parents, so
-  // the counts go when those change.
+  // The rows and columns depend on the answers of their lists' parents, so
+  // the counts are cleared when those answers change.
 
   info
     ..resetOn = parents
@@ -261,7 +250,7 @@ void _renderCounts(CommandContext ctx, Invocation call) {
 
 /// The [rows] of [counts] as a markdown table, under a header of [label]
 /// and the [columns], with each count in bold and a dash where there is
-/// none. Nothing when there are no rows, so that a fallback may stand in.
+/// none. Empty when there are no rows, so that a fallback may stand in.
 
 String _countsTable(
   String label,

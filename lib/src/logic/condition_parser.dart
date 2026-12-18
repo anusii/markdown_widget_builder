@@ -29,6 +29,7 @@
 library;
 
 import 'package:markdown_widget_builder/src/logic/condition.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
 
 /// A condition that cannot be read.
 
@@ -87,9 +88,12 @@ class _Token {
   String get shown => kind == _Kind.end ? 'the end' : '"$text"';
 }
 
-const Set<String> _keywords = {'and', 'or', 'not', 'in', 'contains'};
+/// Words with a meaning of their own in a condition, so that a value
+/// spelt like one must be quoted.
 
-final RegExp _wordChar = RegExp(r'[\p{L}\p{N}_.\-]', unicode: true);
+const Set<String> conditionKeywords = {'and', 'or', 'not', 'in', 'contains'};
+
+final RegExp _wordChar = RegExp('[$nameChars]', unicode: true);
 
 const Map<String, Comparator> _operators = {
   '==': Comparator.equal,
@@ -230,7 +234,7 @@ class _Parser {
 
   Condition _test() {
     final token = _next;
-    if (token.kind != _Kind.word || _keywords.contains(token.text)) {
+    if (token.kind != _Kind.word || conditionKeywords.contains(token.text)) {
       throw ConditionFormatException(
         'Expected the name of an input, not ${token.shown}.',
       );
@@ -269,7 +273,7 @@ class _Parser {
     final token = _next;
     final isValue =
         token.kind == _Kind.text ||
-        (token.kind == _Kind.word && !_keywords.contains(token.text));
+        (token.kind == _Kind.word && !conditionKeywords.contains(token.text));
     if (!isValue) {
       throw ConditionFormatException(
         'Expected a value after "$after", not ${token.shown}. Quote a value '

@@ -39,7 +39,13 @@ import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
 import 'package:markdown_widget_builder/src/parser/page_accumulator.dart';
+import 'package:markdown_widget_builder/src/utils/colour.dart';
+import 'package:markdown_widget_builder/src/utils/identifier.dart';
+import 'package:markdown_widget_builder/src/utils/parse_time_string.dart';
 import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
+
+export 'package:markdown_widget_builder/src/utils/identifier.dart'
+    show isIdentifier;
 
 /// A problem with a command, shown to the author next to its source.
 
@@ -83,14 +89,65 @@ class ParamSpec {
   }
 }
 
-// Names and ids: letters (of any script), digits, `_`, `-` and `.`.
+final RegExp _notIdentifier = RegExp('[^$nameChars]+', unicode: true);
 
-final RegExp _identifier = RegExp(r'^[\p{L}\p{N}_.\-]+$', unicode: true);
-final RegExp _notIdentifier = RegExp(r'[^\p{L}\p{N}_.\-]+', unicode: true);
+/// The `yes` or `no` in parameter [key] of [call] as a bool, or false when
+/// it is omitted.
 
-/// Whether [text] is a valid input name or hidden-section id.
+bool yesOrNo(Invocation call, String key) =>
+    call.choice(key, const {'yes': true, 'no': false}) ?? false;
 
-bool isIdentifier(String text) => _identifier.hasMatch(text);
+/// The widgets of [pages], the parsed body of the block named [block]. A
+/// block cannot be split across pages, so a page break in it is a
+/// [CommandError].
+
+List<Widget> onePage(List<List<Widget>> pages, String block) {
+  if (pages.length > 1) {
+    throw CommandError(
+      '"%% PageBreak" cannot be used between "%% $block-Begin" and '
+      '"%% $block-End".',
+    );
+  }
+  return pages.isEmpty ? const [] : pages.single;
+}
+
+/// Throws a [CommandError] for the first of [names] that names no input
+/// known to [state], suggesting a name that differs only in case, if any.
+
+void requireNames(SurveyState state, Iterable<String> names) {
+  for (final name in names) {
+    if (state.declaredType(name) != null) continue;
+    final similar = sameButCase(name, state.declaredNames);
+    throw CommandError(
+      'No input is named "$name".'
+      '${similar == null ? '' : ' Did you mean "$similar"?'}'
+      ' Names are case-sensitive.',
+    );
+  }
+}
+
+/// Checks that [parent], the parent of the list or dropdown [name], is
+/// another input of the document. [what], such as `dropdown`, names the
+/// command in the error message.
+
+void requireParent(
+  CommandContext ctx,
+  String name,
+  String parent, {
+  required String what,
+}) {
+  if (parent == name) throw CommandError('A $what cannot be its own parent.');
+  ctx.requireInputs([parent]);
+}
+
+/// [words] joined as a list in a sentence: `a, b or c`.
+
+String wordList(Iterable<String> words) {
+  final list = words.toList();
+  return list.length < 2
+      ? list.join()
+      : '${list.sublist(0, list.length - 1).join(', ')} or ${list.last}';
+}
 
 /// Renders one use of a command into [CommandContext.page].
 
@@ -98,8 +155,8 @@ typedef CommandRenderer = void Function(CommandContext ctx, Invocation call);
 
 /// Everything the parser needs to know about one command.
 ///
-/// To add a command, create a definition and add it to the registry in
-/// `registry.dart`. Nothing else needs to change.
+/// To add a command, create a definition and add it to one of the lists
+/// that `registry.dart` gathers. Nothing else needs to change.
 
 class CommandDefinition {
   /// The name written after `%%`. For a block this is the name without the
@@ -133,8 +190,8 @@ class CommandDefinition {
 
   final InputType? input;
 
-  /// Runs over the whole document before anything is rendered, e.g. to learn
-  /// which inputs are required.
+  /// Runs for each use of the command before anything in the document is
+  /// rendered, for example to learn which inputs are required.
 
   final void Function(SurveyState state, Invocation call)? prepare;
 
@@ -184,7 +241,7 @@ class Invocation {
 
   String? operator [](String key) => args[key];
 
-  /// The value of [key], which must not be blank.
+  /// The value of [key], trimmed, which must not be blank.
 
   String text(String key) {
     final value = args[key]?.trim() ?? '';
@@ -209,6 +266,29 @@ class Invocation {
     );
   }
 
+  /// The value of [options] named by the word in [key], or null when it is
+  /// omitted. An unknown word is reported as an unknown [what], when given,
+  /// such as "button type".
+
+  T? choice<T>(String key, Map<String, T> options, {String? what}) {
+    final raw = args[key];
+    if (raw == null) return null;
+    final word = raw.trim();
+    if (options.containsKey(word)) return options[word];
+    final words = wordList(options.keys);
+    throw CommandError(
+      what == null
+          ? '"$key" must be $words, not "$word".'
+          : 'Unknown $what "$word". Use $words.',
+    );
+  }
+
+  /// The value in [values] whose name is the word in [key], or null when it
+  /// is omitted. See [choice].
+
+  T? named<T extends Enum>(String key, List<T> values, {String? what}) =>
+      choice(key, values.asNameMap(), what: what);
+
   /// The number in [key], or null when it is omitted.
 
   double? number(String key) {
@@ -219,6 +299,41 @@ class Invocation {
       throw CommandError('"$key" must be a number, not "$raw".');
     }
     return value;
+  }
+
+  /// The whole number, 0 or more, in [key], or null when it is omitted.
+
+  int? wholeNumber(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    final value = int.tryParse(raw.trim());
+    if (value == null || value < 0) {
+      throw CommandError('"$key" must be a whole number, not "$raw".');
+    }
+    return value;
+  }
+
+  /// The colour in [key], or null when it is omitted.
+
+  Color? colour(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    return parseColour(raw) ??
+        (throw CommandError(
+          '"$key" must be a colour written as #rrggbb, #rgb or #aarrggbb, '
+          'such as #eef7ec, not "$raw".',
+        ));
+  }
+
+  /// The length of time in [key], in seconds, or null when it is omitted.
+
+  int? duration(String key) {
+    final raw = args[key];
+    if (raw == null) return null;
+    return parseTimeString(raw) ??
+        (throw CommandError(
+          'Invalid time "$raw". Write it like 1h30m, 45m, 30s or 90.',
+        ));
   }
 
   /// The number in [key], which must be greater than 0 when given.
@@ -378,23 +493,11 @@ class CommandContext {
 
   /// Checks that each of [names] is the name of an input in the document.
 
-  void requireInputs(Iterable<String> names) {
-    for (final name in names) {
-      if (state.declaredType(name) != null) continue;
-      final lower = name.toLowerCase();
-      final similar = state.declaredNames.where(
-        (n) => n.toLowerCase() == lower,
-      );
-      throw CommandError(
-        'No input is named "$name".'
-        '${similar.isEmpty ? '' : ' Did you mean "${similar.first}"?'}'
-        ' Names are case-sensitive.',
-      );
-    }
-  }
+  void requireInputs(Iterable<String> names) => requireNames(state, names);
 
-  /// Stores a value entered by the user and rebuilds. A text field passes
-  /// [always] false, so that it rebuilds only to clear an error message.
+  /// Stores a value entered by the user and rebuilds. With [always] false,
+  /// as a text field passes, it rebuilds only when that clears an error
+  /// message.
 
   void update(String name, Object? value, {bool always = true}) {
     final clearedError = state.update(name, value);
@@ -402,8 +505,8 @@ class CommandContext {
   }
 
   /// Stores a value chosen by the user, as [update] does, after asking any
-  /// `%% Confirm` question that guards input [name]. If the user thinks
-  /// better of it, the answer stays as it was and the input shows it again.
+  /// `%% Confirm` question that guards input [name]. If the user declines,
+  /// the answer stays as it was and the input shows it again.
 
   Future<void> change(String name, Object? value) async {
     if (!sameValue(state.valueOf<Object?>(name), value)) {

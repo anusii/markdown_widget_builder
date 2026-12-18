@@ -1,4 +1,4 @@
-/// Turns markdown with %% commands into pages of widgets.
+/// Turns markdown with `%%` commands into pages of widgets.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -31,12 +31,10 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
-import 'package:markdown_widget_builder/src/commands/registry.dart';
 import 'package:markdown_widget_builder/src/model/survey_config.dart';
 import 'package:markdown_widget_builder/src/model/survey_state.dart';
-import 'package:markdown_widget_builder/src/parser/argument_binder.dart';
-import 'package:markdown_widget_builder/src/parser/command_scanner.dart';
 import 'package:markdown_widget_builder/src/parser/page_accumulator.dart';
+import 'package:markdown_widget_builder/src/parser/syntax_tree.dart';
 import 'package:markdown_widget_builder/src/widgets/command_error_box.dart';
 import 'package:markdown_widget_builder/src/widgets/markdown_text.dart';
 
@@ -82,10 +80,10 @@ class CommandParser {
   /// Parses [content] and returns its pages.
 
   List<List<Widget>> parse() {
-    final tokens = tokenize(content);
+    final nodes = parseDocument(content);
     if (isTopLevel) {
       state.beginParse();
-      _prepare(tokens);
+      _prepare(nodes);
     }
 
     final page = PageAccumulator();
@@ -102,145 +100,53 @@ class CommandParser {
       inRow: inRow,
     );
 
-    int index = 0;
-    int textStart = 0;
-
-    while (index < tokens.length && !ctx.stopped) {
-      _addText(page, textStart, tokens[index].start);
-      final next = _render(ctx, tokens, index);
-      index = next.index;
-      textStart = next.textStart;
-    }
-
-    if (!ctx.stopped) _addText(page, textStart, content.length);
-    return page.finish();
-  }
-
-  /// Renders the command at [index]. Returns the index of the next token to
-  /// render and where the text after this command starts.
-
-  ({int index, int textStart}) _render(
-    CommandContext ctx,
-    List<CommandToken> tokens,
-    int index,
-  ) {
-    final token = tokens[index];
-    var next = (index: index + 1, textStart: token.end);
-
-    try {
-      if (token.error != null) throw CommandError(token.error!);
-
-      final found = findCommand(token.name);
-      final definition = found.definition;
-
-      switch (found.part) {
-        case CommandPart.end:
-          throw CommandError(
-            '"%% ${token.name}" has no matching '
-            '"%% ${definition.name}-Begin".',
-          );
-
-        case CommandPart.begin:
-          final end = _matchingEnd(tokens, index, definition.name);
-          if (end == null) {
-            throw CommandError(
-              '"%% ${token.name}" has no matching '
-              '"%% ${definition.name}-End".',
-            );
+    for (final node in nodes) {
+      if (ctx.stopped) break;
+      switch (node) {
+        case TextNode(:final text):
+          if (text.trim().isNotEmpty) page.add(MarkdownText(data: text));
+        case InvalidCommandNode(:final head, :final message):
+          page.add(CommandErrorBox(source: head, message: message));
+        case CommandNode(:final definition, :final arguments, :final body):
+          try {
+            definition.render(ctx, Invocation(arguments, body: body ?? ''));
+          } on CommandError catch (e) {
+            page.add(CommandErrorBox(source: node.head, message: e.message));
           }
-          next = (index: end + 1, textStart: tokens[end].end);
-          final body = content.substring(token.end, tokens[end].start);
-          definition.render(
-            ctx,
-            Invocation(bindArguments(definition, token.args), body: body),
-          );
-
-        case CommandPart.oneLine:
-          definition.render(
-            ctx,
-            Invocation(bindArguments(definition, token.args)),
-          );
       }
-    } on CommandError catch (e) {
-      ctx.page.add(CommandErrorBox(source: token.raw, message: e.message));
     }
-
-    return next;
+    return page.finish();
   }
 
   /// Goes over the whole document before anything is rendered: declares
   /// every input, so that commands may refer to inputs further down, and
-  /// runs every command's `prepare` step. `%%` lines in the body of a block
-  /// that does not run its body, such as a description, are skipped.
-  /// Problems are ignored here; they are reported when rendering.
+  /// runs each command's [CommandDefinition.prepare]. The body of a block is
+  /// gone over only when its definition [CommandDefinition.parsesBody].
+  /// Problems are left to be reported when rendering.
 
-  void _prepare(List<CommandToken> tokens) {
-    for (int i = 0; i < tokens.length; i++) {
-      final token = tokens[i];
-      if (token.error != null) continue;
+  void _prepare(List<SyntaxNode> nodes) {
+    for (final node in nodes) {
+      if (node is! CommandNode) continue;
+      final definition = node.definition;
       try {
-        final found = findCommand(token.name);
-        if (found.part == CommandPart.end) continue;
-        final definition = found.definition;
-
-        int? end;
-        var body = '';
-        if (found.part == CommandPart.begin) {
-          end = _matchingEnd(tokens, i, definition.name);
-          if (end == null) continue;
-          body = content.substring(token.end, tokens[end].start);
-        }
-        final call = Invocation(
-          bindArguments(definition, token.args),
-          body: body,
-        );
-
+        final call = Invocation(node.arguments, body: node.body ?? '');
         final input = definition.input;
         final name = call['name']?.trim();
         if (input != null && name != null && isIdentifier(name)) {
           state.declare(name, input);
         }
         definition.prepare?.call(state, call);
-
-        if (end != null && !definition.parsesBody) i = end;
       } on CommandError {
-        continue;
+        // Reported when rendering.
+      }
+      if (node.body case final String body when definition.parsesBody) {
+        _prepare(parseDocument(body));
       }
     }
   }
 
-  /// Index of the `-End` token that closes the block opened at [begin].
-  /// Blocks of the same name may nest.
-
-  int? _matchingEnd(List<CommandToken> tokens, int begin, String name) {
-    int depth = 0;
-    for (int i = begin; i < tokens.length; i++) {
-      final edge = _blockEdge(tokens[i]);
-      if (edge == null || edge.name != name) continue;
-      depth += edge.isBegin ? 1 : -1;
-      if (depth == 0) return i;
-    }
-    return null;
-  }
-
-  /// The block name of a `-Begin` or `-End` token, or null for anything else.
-
-  ({String name, bool isBegin})? _blockEdge(CommandToken token) {
-    if (token.error != null) return null;
-    try {
-      final found = findCommand(token.name);
-      if (found.part == CommandPart.oneLine) return null;
-      return (
-        name: found.definition.name,
-        isBegin: found.part == CommandPart.begin,
-      );
-    } on CommandError {
-      return null;
-    }
-  }
-
-  /// Parses the body of a block with a nested parser. Inputs inside a
-  /// section [sectionId] learn which sections enclose them.
+  /// Parses the body of a block with a nested parser. A [sectionId] is
+  /// added to the [sectionPath] of the inputs in the body.
 
   List<List<Widget>> _parseNested(
     String body, {
@@ -272,10 +178,4 @@ class CommandParser {
         config: config,
         rebuild: rebuild,
       ).parse();
-
-  void _addText(PageAccumulator page, int start, int end) {
-    if (end <= start) return;
-    final text = content.substring(start, end);
-    if (text.trim().isNotEmpty) page.add(MarkdownText(data: text));
-  }
 }

@@ -76,11 +76,12 @@ class SurveyState implements ConditionScope {
 
   final Map<String, Object?> _values = {};
 
-  // Inputs the user (or a rule) has changed at least once.
+  // Inputs given an answer by the user, a rule, [preset] or [give].
 
   final Set<String> _touched = {};
 
   /// Whether the user, or a rule they set off, has changed any answer.
+  /// Answers from [preset] and [give] count as the user's.
 
   bool get isTouched => _touched.isNotEmpty || _preset.isNotEmpty;
 
@@ -123,7 +124,8 @@ class SurveyState implements ConditionScope {
 
   final Map<String, int> _revisions = {};
 
-  /// Names listed in any button block. These inputs show "(Required)".
+  /// Names that a button requires, unless it says `mark=no`. These inputs
+  /// show "(Required)".
 
   final Set<String> requiredNames = {};
 
@@ -139,7 +141,7 @@ class SurveyState implements ConditionScope {
 
   /// Called after any answer changes, whether the user changed it or a rule
   /// or a change of options did. It is not called for answers given by
-  /// [preset].
+  /// [preset] or taken up by [takeGiven].
 
   void Function()? onChanged;
 
@@ -411,9 +413,10 @@ class SurveyState implements ConditionScope {
   /// are cleared, which may in turn set off further rules.
   ///
   /// Returns true if the survey must be rebuilt to show the change: a
-  /// validation error was cleared, another input changed, or something on
-  /// the page depends on this input. A text box needs no rebuild otherwise,
-  /// as it shows what was typed.
+  /// validation error was cleared, another input changed, something on the
+  /// page depends on this input, or, in a record, the survey holding it
+  /// needs rebuilding. A text box needs no rebuild otherwise, as it shows
+  /// what was typed.
 
   bool update(String name, Object? value) {
     _touched.add(name);
@@ -516,8 +519,9 @@ class SurveyState implements ConditionScope {
     return updated;
   }
 
-  /// Whether a section, rule or list of options depends on input [name].
-
+  /// Whether a change to input [name] must rebuild the survey: its answer
+  /// is shown elsewhere, or a section, rule, list of options or record
+  /// depends on it.
   ///
   /// A value worked out from [name], as `%% Variable(calculate=...)` is,
   /// changes with it, so what depends on that value counts too.

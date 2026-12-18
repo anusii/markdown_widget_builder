@@ -32,8 +32,8 @@ import 'package:flutter/widgets.dart';
 
 import 'package:markdown_widget_builder/src/model/group_option.dart';
 
-/// The first widget of a page shown only under a condition, as
-/// `%% PageBreak(when=...)` starts one. It shows nothing itself.
+/// The first widget of a page that is shown only under a condition, as
+/// started by `%% PageBreak(when=...)`. It shows nothing itself.
 
 class PageGate extends StatelessWidget {
   final bool Function() isShown;
@@ -90,8 +90,9 @@ class PageAccumulator {
     _groupOptions.add(option);
   }
 
-  /// Starts a new page, shown only while [isShown] returns true, if given.
-  /// The page starts with a [PageGate] saying so.
+  /// Starts a new page. With [isShown], the page is shown only while it
+  /// returns true, and begins with a [PageGate] holding it. The page closed
+  /// is dropped if it is empty.
 
   void pageBreak({bool Function()? isShown}) {
     _closeGroup();

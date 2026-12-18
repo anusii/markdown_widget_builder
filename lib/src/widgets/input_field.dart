@@ -1,6 +1,4 @@
-/// Input field widget.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// A single-line or multi-line text box.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,13 +25,14 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
-/// A single-line or multi-line text box labelled with its name.
+/// A single-line or multi-line text box, labelled with [label] if given.
 
 class InputField extends StatefulWidget {
   /// Text shown inside the field's border, if any.

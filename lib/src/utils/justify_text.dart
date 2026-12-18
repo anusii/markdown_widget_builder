@@ -1,6 +1,4 @@
-/// Text formatting utility.
-///
-// Time-stamp: <Thursday 2024-11-14 21:33:15 +1100 Graham Williams>
+/// Justifies text by spreading the spaces between words.
 ///
 /// Copyright (C) 2024, Software Innovation Institute, ANU.
 ///
@@ -27,30 +25,33 @@
 // SOFTWARE.
 ///
 /// Authors: Tony Chen
+
 library;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Function to manually justify text.
+final RegExp _space = RegExp(r'\s');
+final RegExp _spaces = RegExp(r'\s+');
+
+/// [text] as spans, one per line, with the room left on each line within
+/// [maxWidth] shared equally between the gaps between its words. A line that
+/// fills the width, or has a single word, is left as it is.
 
 List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
   List<String> lines = text.split('\n');
   List<TextSpan> justifiedSpans = [];
 
   for (String line in lines) {
-    // Trim the line and check if it contains any whitespace.
-
     String trimmedLine = line.trim();
-    bool hasWhitespace = trimmedLine.contains(RegExp(r'\s'));
+    bool hasWhitespace = trimmedLine.contains(_space);
 
     List<String> units;
 
     if (hasWhitespace) {
-      // If the line contains spaces, split into words.
-
-      units = trimmedLine.split(RegExp(r'\s+'));
+      units = trimmedLine.split(_spaces);
     } else {
-      // If no spaces, split into individual characters (grapheme clusters).
+      // A line without spaces, as in Chinese or Japanese, is spread between
+      // its characters (grapheme clusters).
 
       units = trimmedLine.characters.toList();
     }
@@ -60,43 +61,25 @@ List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
       continue;
     }
 
-    // Create a TextPainter to measure the text width.
+    // A line that already fills the width, or wraps, is left as it is.
 
-    TextPainter textPainter = TextPainter(
-      textDirection: TextDirection.ltr,
-      text: TextSpan(text: trimmedLine, style: style),
-    );
-
-    // Set the maximum width.
-
-    textPainter.layout(minWidth: 0, maxWidth: maxWidth);
-    double textWidth = textPainter.width;
-
-    // Calculate the extra space needed.
-
-    double extraSpace = maxWidth - textWidth;
-
-    if (extraSpace <= 0) {
-      // If there's no extra space, no need to adjust.
-
+    if (_widthOf(trimmedLine, style, maxWidth) >= maxWidth) {
       justifiedSpans.add(TextSpan(text: trimmedLine, style: style));
       continue;
     }
 
-    // Calculate the additional space to add between units.
+    // The spaces are dropped, and each gap becomes a box as wide as its
+    // share of the room the words leave.
 
-    int gapCount = units.length - 1;
-    double additionalSpacePerGap = extraSpace / gapCount;
-
-    // Build the adjusted line using InlineSpans.
+    final gapCount = units.length - 1;
+    final gap =
+        (maxWidth - _widthOf(units.join(), style, double.infinity)) / gapCount;
 
     List<InlineSpan> spanChildren = [];
     for (int i = 0; i < units.length; i++) {
       spanChildren.add(TextSpan(text: units[i], style: style));
       if (i < units.length - 1) {
-        spanChildren.add(
-          WidgetSpan(child: SizedBox(width: additionalSpacePerGap)),
-        );
+        spanChildren.add(WidgetSpan(child: SizedBox(width: gap)));
       }
     }
 
@@ -104,4 +87,16 @@ List<TextSpan> justifyText(String text, TextStyle style, double maxWidth) {
   }
 
   return justifiedSpans;
+}
+
+/// The width [text] takes in [style], laid out within [maxWidth].
+
+double _widthOf(String text, TextStyle style, double maxWidth) {
+  final painter = TextPainter(
+    textDirection: TextDirection.ltr,
+    text: TextSpan(text: text, style: style),
+  )..layout(maxWidth: maxWidth);
+  final width = painter.width;
+  painter.dispose();
+  return width;
 }

@@ -58,11 +58,11 @@ formats. For other distributions, see the Linux notes of `media_kit` and
 [`Location`](#location) finds where the device is with `geolocator`, which
 needs the app to ask for the location:
 
-| Platform | Add                                                                                           |
-|----------|-----------------------------------------------------------------------------------------------|
-| Android  | `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` permissions in `AndroidManifest.xml`      |
-| iOS      | `NSLocationWhenInUseUsageDescription` in `ios/Runner/Info.plist`                              |
-| macOS    | `NSLocationUsageDescription` in `Info.plist`, and the entitlement `com.apple.security.personal-information.location` |
+- **Android**: the `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`
+  permissions in `AndroidManifest.xml`.
+- **iOS**: `NSLocationWhenInUseUsageDescription` in `ios/Runner/Info.plist`.
+- **macOS**: `NSLocationUsageDescription` in `Info.plist`, and the
+  entitlement `com.apple.security.personal-information.location`.
 
 Other platforms need nothing extra. Where the location cannot be found, it
 may still be typed in.
@@ -256,7 +256,7 @@ the reason, where it was written:
 | [`RepeatTable`](#repeattable) | A table of the records of a repeat    |
 | [`Button`](#button)           | Save, send, hand over or give answers |
 | [`Review`](#review)           | Answers to check before a button acts |
-| [`Popup`](#popup)             | Markdown in a dialog, e.g. help       |
+| [`Popup`](#popup)             | Markdown in a dialogue, e.g. help     |
 | [`Description`](#description) | Markdown in a grey box                |
 | [`Note`](#note)               | Markdown that shows answers           |
 | [`Group`](#group)             | Questions in a titled, coloured box   |
@@ -366,16 +366,16 @@ is put right.
 %% Number(name, [label], [min], [max], [type], [step], [value], [spinner])
 ```
 
-| Parameter | Default   | Meaning                                              |
-|-----------|-----------|------------------------------------------------------|
-| `name`    | —         | Name of the input                                    |
-| `label`   | None      | Text shown inside the box's border                   |
-| `min`     | None      | Lowest number allowed                                |
-| `max`     | None      | Highest number allowed                               |
-| `type`    | `integer` | `integer` for whole numbers, or `decimal`            |
-| `step`    | `1`       | How far the spinner's buttons move the number        |
-| `value`   | None      | Starting number, or `{random:1-25}` for one at random |
-| `spinner` | `no`      | `yes` for − and + buttons either side of the box     |
+| Parameter | Default   | Meaning                                          |
+|-----------|-----------|--------------------------------------------------|
+| `name`    | —         | Name of the input                                |
+| `label`   | None      | Text shown inside the box's border               |
+| `min`     | None      | Lowest number allowed                            |
+| `max`     | None      | Highest number allowed                           |
+| `type`    | `integer` | `integer` for whole numbers, or `decimal`        |
+| `step`    | `1`       | How far the spinner's buttons move the number    |
+| `value`   | None      | Starting number, or `{random:1-25}` to pick one  |
+| `spinner` | `no`      | `yes` for − and + buttons either side of the box |
 
 ```markdown
 %% Number(cover, label=Percent cover, max=100)
@@ -396,12 +396,12 @@ location; see [Quick Start](#quick-start).
 %% Location(name, [label], [auto], [show])
 ```
 
-| Parameter | Default | Meaning                                              |
-|-----------|---------|------------------------------------------------------|
-| `name`    | —       | Name of the input                                    |
-| `label`   | None    | Text shown inside the field's border                 |
-| `auto`    | `no`    | `yes` to find the device's location as soon as the input is shown, while it has none |
-| `show`    | `yes`   | `no` not to draw the input at all; needs `auto=yes`  |
+| Parameter | Default | Meaning                                               |
+|-----------|---------|-------------------------------------------------------|
+| `name`    | —       | Name of the input                                     |
+| `label`   | None    | Text shown inside the field's border                  |
+| `auto`    | `no`    | `yes` to find the location when shown, if it has none |
+| `show`    | `yes`   | `no` not to draw the input at all; needs `auto=yes`   |
 
 ```markdown
 %% Location(start_point, label=Transect start point)
@@ -498,8 +498,8 @@ Victoria:
 %% Dropdown-End
 ```
 
-- A line starting with `- ` is an option; any other line names a group. The
-  `:` after a group name is optional.
+- A line starting with `-` and a space is an option; any other line names a
+  group. The `:` after a group name is optional.
 - A dropdown with no options to offer, such as `region` before a country is
   chosen, is disabled.
 - When the parent changes, an answer that is no longer offered is cleared,
@@ -542,14 +542,14 @@ with the same name form one question.
 %% Radio(name, value, [label], [hidden])
 ```
 
-| Parameter | Default | Meaning                                        |
-|-----------|---------|------------------------------------------------|
-| `name`    | —       | Name of the question                           |
-| `value`   | —       | Saved in the output when this option is chosen |
-| `label`   | `value` | Text shown next to the option                  |
-| `hidden`  | None    | Id of a [hidden section](#hidden) to open      |
-| `checked` | `no`    | `yes` to choose the option to begin with       |
-| `horizontal` | `no` | `yes` to lay the options side by side          |
+| Parameter    | Default | Meaning                                        |
+|--------------|---------|------------------------------------------------|
+| `name`       | —       | Name of the question                           |
+| `value`      | —       | Saved in the output when this option is chosen |
+| `label`      | `value` | Text shown next to the option                  |
+| `hidden`     | None    | Id of a [hidden section](#hidden) to open      |
+| `checked`    | `no`    | `yes` to choose the option to begin with       |
+| `horizontal` | `no`    | `yes` to lay the options side by side          |
 
 ```markdown
 Do you smoke?
@@ -616,7 +616,7 @@ tests the answers to one or more inputs, named by their names:
 | `notes contains "late"`    | The answer holds that text, whatever the case  |
 | `plot == {last_plot}`      | The answer is that of another input            |
 | `comments`                 | The input has an answer                        |
-| `traps:count < 16`         | Its answer written as `{traps:count}` is under 16 |
+| `traps:count < 16`         | `{traps:count}` is under 16                    |
 | `not smoker == yes`        | The test after `not` fails                     |
 | `pet == yes and age >= 18` | Both tests hold                                |
 | `pet == dog or pet == cat` | Either test holds                              |
@@ -789,8 +789,8 @@ lock the input: people may change what it filled in, until it runs again.
   [Formats](#formats).
 - `{random:1-25}` is a whole number picked at random from 1 to 25.
 - In `{other}`, a number is written without a trailing `.0`, a date as
-  YYYY-MM-DD and ticked options separated by `, `; an unanswered input gives
-  nothing.
+  YYYY-MM-DD and ticked options separated by a comma and a space; an
+  unanswered input gives nothing.
 - A value the input cannot take is shown in an error box when it is written
   out, and skipped when it comes from `{other}`.
 - A change made by a rule may set off other rules. Each rule runs at most
@@ -802,21 +802,26 @@ lock the input: people may change what it filled in, until it runs again.
 ### Formats
 
 `{name:format}`, in a value, a note, a review or a condition, writes an
-answer in another way:
+answer in another way. Text in the table means `InputSL`, `InputML` and
+`Variable`.
 
-| Input                          | Format          | Gives                                          |
-|--------------------------------|-----------------|------------------------------------------------|
-| `InputSL`, `InputML`, `Variable` | `unique`      | The distinct items of a list, A to Z, with commas |
-|                                | `lines`         | The same, one per line                         |
-|                                | `count`         | How many distinct items there are              |
-| `Dropdown`                     | `label`         | The text shown for the option chosen           |
-|                                | a field's key   | That field of the option chosen                |
-| `Counts`                       | `rows`, `total`, `table` | See [Counts](#counts)                 |
-| `Repeat`                       | `count`         | The number of records                          |
-|                                | `list(field)`   | The answers to `field`, in order, with commas  |
-|                                | `unique(field)` | The distinct answers, A to Z, with commas      |
-|                                | `distinct(field)` | How many distinct answers there are          |
-|                                | `sum(field)`    | The answers added up                           |
+| Input      | Format            | Gives                                     |
+|------------|-------------------|-------------------------------------------|
+| Text       | `unique`          | Distinct items, A to Z, with commas       |
+|            | `lines`           | The same, one per line                    |
+|            | `count`           | How many distinct items there are         |
+| `Dropdown` | `label`           | The text shown for the option chosen      |
+|            | a field's key     | That field of the option chosen           |
+| `Counts`   | `rows`            | How many rows have a count                |
+|            | `total`           | The counts added up                       |
+|            | `table`           | A table of the rows with a count          |
+| `Repeat`   | `count`           | The number of records                     |
+|            | `list(field)`     | Answers to `field`, in order, with commas |
+|            | `unique(field)`   | Distinct answers, A to Z, with commas     |
+|            | `distinct(field)` | How many distinct answers there are       |
+|            | `sum(field)`      | The answers added up                      |
+
+See [Counts](#counts) for more on its formats.
 
 ### Variable
 
@@ -828,11 +833,11 @@ out, and it is in the output like any answer.
 %% Variable(name, [value], [output], [calculate])
 ```
 
-| Parameter   | Default | Meaning                                         |
-|-------------|---------|-------------------------------------------------|
-| `name`      | —       | Name of the input                               |
-| `value`     | None    | Value it starts with                            |
-| `output`    | `yes`   | `no` leaves it out of the output                |
+| Parameter   | Default | Meaning                                           |
+|-------------|---------|---------------------------------------------------|
+| `name`      | —       | Name of the input                                 |
+| `value`     | None    | Value it starts with                              |
+| `output`    | `yes`   | `no` leaves it out of the output                  |
 | `calculate` | None    | Worked out afresh from other answers, as `{name}` |
 
 ```markdown
@@ -883,12 +888,13 @@ stays as it was. It shows nothing.
 | `name`    | —              | Input whose change is asked about      |
 | `message` | —              | The question                           |
 | `when`    | Always         | When to ask, checked before the change |
-| `title`   | `Change name?` | Heading of the dialog                  |
+| `title`   | `Change name?` | Heading of the dialogue                |
 | `yes`     | `Continue`     | Button that makes the change           |
 | `no`      | `Cancel`       | Button that keeps the answer           |
 
 ```markdown
-%% Confirm(study, "Changing the study clears the counts. Continue?", birds, title=Change the study?)
+%% Confirm(study, "Changing the study clears the counts. Continue?", birds,
+  title=Change the study?)
 ```
 
 It asks when a dropdown, radio button, checkbox or date is changed by the
@@ -926,20 +932,20 @@ a third list, searched as one types, or typed in.
 %% Counts(name, rows, columns, [add], ...)
 ```
 
-| Parameter    | Default                   | Meaning                                   |
-|--------------|---------------------------|-------------------------------------------|
-| `name`       | —                         | Name of the input                         |
-| `rows`       | —                         | List of the rows the table always has     |
-| `columns`    | —                         | List of the columns                       |
-| `add`        | None                      | List of rows that may be added            |
-| `label`      | `Item`                    | Heading of the first column               |
-| `unit`       | `rows`                    | What a row is called in the summary       |
-| `warn`       | None                      | Counts above this are marked and listed   |
-| `warn_label` | `⚠ High counts:`          | Words before the counts listed            |
-| `arrows`     | Always                    | Condition for arrows that step each count |
-| `search`     | `Add a row from the list` | Heading of the search, with `add`         |
-| `other`      | None                      | Heading of a box to type a row in         |
-| `added`      | `Added rows`              | Heading above the rows added              |
+| Parameter    | Default                   | Meaning                           |
+|--------------|---------------------------|-----------------------------------|
+| `name`       | —                         | Name of the input                 |
+| `rows`       | —                         | List of rows always in the table  |
+| `columns`    | —                         | List of the columns               |
+| `add`        | None                      | List of rows that may be added    |
+| `label`      | `Item`                    | Heading of the first column       |
+| `unit`       | `rows`                    | Name for a row in the summary     |
+| `warn`       | None                      | Mark and list counts above this   |
+| `warn_label` | `⚠ High counts:`          | Words before the counts listed    |
+| `arrows`     | Always                    | When each count has step arrows   |
+| `search`     | `Add a row from the list` | Heading of the search, with `add` |
+| `other`      | None                      | Heading of a box to type a row in |
+| `added`      | `Added rows`              | Heading above the rows added      |
 
 ```markdown
 %% List-Begin(species, parent=site)
@@ -955,7 +961,8 @@ Woodland:
 - >25m | id=6 | description=>25 m radius
 %% List-End
 
-%% Counts(birds, rows=species, columns=bands, label=Species, unit=spp, warn=50, other=Add another species)
+%% Counts(birds, rows=species, columns=bands, label=Species, unit=spp,
+  warn=50, other=Add another species)
 ```
 
 ```json
@@ -995,13 +1002,13 @@ questions
 %% Repeat-End
 ```
 
-| Parameter | Default        | Meaning                                         |
-|-----------|----------------|-------------------------------------------------|
-| `name`    | —              | Name of the input                               |
-| `label`   | `name`         | Title of each record; may show answers, as `{name}` |
-| `colour`  | None           | Background of the box, as `#rrggbb`             |
-| `add`     | `Add a record` | Text on the button that adds a record           |
-| `keep`    | `no`           | `yes` to output records not filled in as well   |
+| Parameter | Default        | Meaning                                       |
+|-----------|----------------|-----------------------------------------------|
+| `name`    | —              | Name of the input                             |
+| `label`   | `name`         | Title of each record; may use `{name}`        |
+| `colour`  | None           | Background of the box, as `#rrggbb`           |
+| `add`     | `Add a record` | Text on the button that adds a record         |
+| `keep`    | `no`           | `yes` to output records not filled in as well |
 
 ```markdown
 %% Dropdown-Begin(site, label=Site)
@@ -1067,11 +1074,11 @@ followed by fields.
 | `name`    | —                       | Name of the repeat              |
 | `empty`   | `Nothing recorded yet.` | Shown when there are no records |
 
-| Field     | Default | Meaning                                       |
-|-----------|---------|-----------------------------------------------|
-| `heading` | `field` | Heading of the column                         |
-| `missing` | Empty   | Shown where the record has no answer          |
-| `width`   | `1`     | The share of the width, against the others    |
+| Field     | Default | Meaning                                    |
+|-----------|---------|--------------------------------------------|
+| `heading` | `field` | Heading of the column                      |
+| `missing` | Empty   | Shown where the record has no answer       |
+| `width`   | `1`     | The share of the width, against the others |
 
 ```markdown
 %% RepeatTable-Begin(stags)
@@ -1101,27 +1108,30 @@ line:
 %% Button-End
 ```
 
-| Parameter | Default         | Meaning                                                                 |
-|-----------|-----------------|-------------------------------------------------------------------------|
-| `label`   | `Save`          | Text on the button                                                      |
-| `type`    | `save`          | `save`, `submit`, `callback` or `set`                                   |
-| `target`  | None            | File name for `save`; URL for `submit`; action for `callback` and `set` |
-| `confirm` | None            | A question to ask first                                                 |
-| `when`    | Always          | When to ask the question                                                |
-| `title`   | `Are you sure?` | Heading of the question                                                 |
-| `yes`     | `Continue`      | Button that goes ahead                                                  |
-| `no`      | `Cancel`        | Button that goes back                                                   |
-| `style`   | Raised          | `primary`, `secondary`, `success` or `danger`                           |
-| `mark`    | `yes`           | `no` hides *(Required)* on the inputs listed                            |
-| `review`  | None            | Name of a [`Review`](#review) to show before acting                     |
-| `message` | None            | Words shown once the button has acted; may use `{name}`                 |
+| Parameter | Default         | Meaning                                       |
+|-----------|-----------------|-----------------------------------------------|
+| `label`   | `Save`          | Text on the button                            |
+| `type`    | `save`          | `save`, `submit`, `callback` or `set`         |
+| `target`  | None            | File name, URL or action; see the types below |
+| `confirm` | None            | A question to ask first                       |
+| `when`    | Always          | When to ask the question                      |
+| `title`   | `Are you sure?` | Heading of the question                       |
+| `yes`     | `Continue`      | Button that goes ahead                        |
+| `no`      | `Cancel`        | Button that goes back                         |
+| `style`   | Raised          | `primary`, `secondary`, `success` or `danger` |
+| `mark`    | `yes`           | `no` hides *(Required)* on the inputs listed  |
+| `review`  | None            | A [`Review`](#review) to show before acting   |
+| `message` | None            | Words shown afterwards; may use `{name}`      |
 
-| Type       | Action                                                           | Without `target`         |
-|------------|------------------------------------------------------------------|--------------------------|
-| `save`     | Hands the answers to `onSave`; without it, saves a JSON file      | File named after `title` |
-| `submit`   | POSTs the answers to a URL as JSON                               | Uses `submitUrl`         |
-| `callback` | Passes the answers to `onSubmit`, or with a target to `onAction` | —                        |
-| `set`      | Only gives the answers listed; with a target, tells `onAction`   | —                        |
+| Type       | Action                                                         |
+|------------|----------------------------------------------------------------|
+| `save`     | Hands the answers to `onSave`; without it, saves a JSON file   |
+| `submit`   | POSTs the answers to a URL as JSON                             |
+| `callback` | Gives the answers to `onSubmit`; with a target, to `onAction`  |
+| `set`      | Only gives the answers listed; with a target, tells `onAction` |
+
+Without a `target`, `save` names the file after `title` and `submit` uses
+`submitUrl`.
 
 ```markdown
 %% Button(Save)
@@ -1139,13 +1149,15 @@ a [`Set`](#set) value is written. An answer followed by `when` and a
 value that contains the word `when`. Values lose surrounding spaces.
 
 ```markdown
-%% Button-Begin(Next plot, set, next_plot, confirm=Clear the counts?, when=birds, message=Ready for the next plot.)
+%% Button-Begin(Next plot, set, next_plot, confirm=Clear the counts?,
+  when=birds, message=Ready for the next plot.)
 - birds = ""
 - plot = ""
 - start_time = {now}
 %% Button-End
 
-%% Button-Begin(Save, callback, save, review=check, confirm=Nothing seen?, when=not birds)
+%% Button-Begin(Save, callback, save, review=check, confirm=Nothing seen?,
+  when=not birds)
 - site
 - comments = "{comments} Nothing seen" when not comments contains "nothing seen"
 %% Button-End
@@ -1170,7 +1182,7 @@ under the button.
 
 ### Review
 
-Markdown shown in a dialog before a button that names it acts, so that the
+Markdown shown in a dialogue before a button that names it acts, so that the
 answers can be checked. It shows nothing where it is written, and may be
 written anywhere.
 
@@ -1180,18 +1192,19 @@ written anywhere.
 %% Review-End
 ```
 
-| Parameter | Default    | Meaning                    |
-|-----------|------------|----------------------------|
-| `name`    | —          | Name a button gives        |
-| `title`   | `Review`   | Heading of the dialog      |
-| `yes`     | `Continue` | Button that goes ahead     |
-| `no`      | `Cancel`   | Button that goes back      |
+| Parameter | Default    | Meaning                 |
+|-----------|------------|-------------------------|
+| `name`    | —          | Name a button gives     |
+| `title`   | `Review`   | Heading of the dialogue |
+| `yes`     | `Continue` | Button that goes ahead  |
+| `no`      | `Cancel`   | Button that goes back   |
 
 In the markdown, `{name}` stands for an answer, written as a [`Set`](#set)
 value is, when the button is pressed:
 
 ```markdown
-%% Review-Begin(check, title=Review before saving, yes=Confirm & Save, no="Cancel, let me edit")
+%% Review-Begin(check, title=Review before saving, yes=Confirm & Save,
+  no="Cancel, let me edit")
 **{site|?} – Plot {plot|?} — {birds:rows} spp, {birds:total} total**
 
 {birds:table|No birds recorded}
@@ -1229,8 +1242,8 @@ markdown
 %% Note-End
 ```
 
-| Parameter | Default | Meaning                                    |
-|-----------|---------|--------------------------------------------|
+| Parameter | Default | Meaning                                       |
+|-----------|---------|-----------------------------------------------|
 | `style`   | `plain` | `plain`, or a box: `info`, `warning`, `error` |
 
 ```markdown
@@ -1257,11 +1270,11 @@ content
 %% Group-End
 ```
 
-| Parameter   | Default | Meaning                                         |
-|-------------|---------|-------------------------------------------------|
+| Parameter   | Default | Meaning                                              |
+|-------------|---------|------------------------------------------------------|
 | `title`     | None    | Text of the title bar; may show answers, as `{name}` |
 | `colour`    | None    | Background, as `#rrggbb`; toned down in a dark theme |
-| `collapsed` | `no`    | `yes` to start folded away                      |
+| `collapsed` | `no`    | `yes` to start folded away                           |
 
 ```markdown
 %% Group-Begin(title=Site {site|?}: Mammal trapping, colour=#fefbe8)
@@ -1317,7 +1330,7 @@ Plain text, aligned.
 
 ### Popup
 
-A button that opens markdown in a dialog, such as help. A label of `?`
+A button that opens markdown in a dialogue, such as help. A label of `?`
 makes a round help button.
 
 ```text
@@ -1326,11 +1339,11 @@ markdown
 %% Popup-End
 ```
 
-| Parameter | Default | Meaning                       |
-|-----------|---------|-------------------------------|
-| `label`   | `?`     | Text on the button            |
-| `title`   | `Help`  | Heading of the dialog         |
-| `close`   | `Close` | Button that closes the dialog |
+| Parameter | Default | Meaning                         |
+|-----------|---------|---------------------------------|
+| `label`   | `?`     | Text on the button              |
+| `title`   | `Help`  | Heading of the dialogue         |
+| `close`   | `Close` | Button that closes the dialogue |
 
 ### Row
 
@@ -1383,11 +1396,11 @@ content
 |-----------|---------|-------------------------------------------|
 | `width`   | `auto`  | A percentage, pixels or `auto`; see below |
 
-| Width   | Meaning                                                  |
-|---------|----------------------------------------------------------|
-| `50%`   | A percentage of the row's width, not counting the gaps   |
-| `200px` | A fixed width in pixels; `200` means the same            |
-| `auto`  | An equal share of the space the other items leave        |
+| Width   | Meaning                                                |
+|---------|--------------------------------------------------------|
+| `50%`   | A percentage of the row's width, not counting the gaps |
+| `200px` | A fixed width in pixels; `200` means the same          |
+| `auto`  | An equal share of the space the other items leave      |
 
 ```markdown
 %% Row-Begin(align=center)
@@ -1457,8 +1470,8 @@ and the new page is shown from its top.
 %% PageBreak([when])
 ```
 
-| Parameter | Default | Meaning                                         |
-|-----------|---------|-------------------------------------------------|
+| Parameter | Default | Meaning                                           |
+|-----------|---------|---------------------------------------------------|
 | `when`    | Always  | The [condition](#conditions) for showing the page |
 
 ```markdown
@@ -1622,12 +1635,13 @@ The block form is a button that starts a countdown once the inputs listed
 are answered, giving the answers listed as `name = value` as it starts.
 While it runs, a bar pinned to the top of the scrolling survey shows the
 time left, with *Pause* and *Cancel*; it turns amber in the last minute and
-red when the time is up, when a dialog says so and an alarm sounds. The
+red when the time is up, when a dialogue says so and an alarm sounds. The
 count is kept with the answers, so it runs on while the survey is not
 shown, and `name = ""` in a button stops it.
 
 ```text
-%% Timer-Begin(name, time, [label], [running], [title], [done], [notice], [message], [alarm])
+%% Timer-Begin(name, time, [label], [running], [title], [done], [notice],
+  [message], [alarm])
 - required_name
 - name = value
 %% Timer-End
@@ -1640,8 +1654,8 @@ shown, and `name = ""` in a button stops it.
 | `label`   | `Start`           | Text on the button                      |
 | `running` | `Running…`        | Text on the button while the count runs |
 | `title`   | `Time left`       | Text in the bar                         |
-| `done`    | `Time's up!`      | Text in the bar and dialog at the end   |
-| `notice`  | `The time is up.` | Message of the dialog                   |
+| `done`    | `Time's up!`      | Text in the bar and dialogue at the end |
+| `notice`  | `The time is up.` | Message of the dialogue                 |
 | `message` | Lists the inputs  | Shown when inputs listed are unanswered |
 | `alarm`   | `yes`             | `no` for no sound                       |
 
@@ -1782,6 +1796,48 @@ Each `SurveyField` has the input's `name`, the `command` that makes it,
 its `label` and, for a repeat, the `fields` of its records. Variables with
 `output=no` are left out.
 
+### Reading and Writing Forms
+
+Tools that edit forms, such as a form designer, can read and write the
+markdown by the rules the widget follows, from a library of its own:
+
+```dart
+import 'package:markdown_widget_builder/syntax.dart';
+```
+
+It is kept apart from the widgets because some of its names, such as
+`Comparator`, are also in `dart:core`. Code under `lib/src` may change in any
+version; this library is the part to rely on.
+
+- `parseDocument` splits markdown into text and commands as the widget
+  reads it: a `TextNode`; a `CommandNode` with the command's `definition`,
+  its `arguments` and, for a block, its `body`; or an `InvalidCommandNode`
+  with the `message` the widget would show. Call it again on the body of a
+  block whose definition `parsesBody`.
+- `commandDefinitions` lists every command with its parameters, and
+  `findCommand` finds one by name.
+- `writeCommand`, `writeArgument`, `writeItemFields` and `writeActionLine`
+  write commands, arguments, list items and the lines of a button or timer
+  that read back the same, with quotes only where they are needed.
+  `readActionLine` reads such a line.
+- `parseCondition` and `writeCondition` read and write
+  [conditions](#conditions). `ValueTemplate` finds the inputs that text
+  such as `{site}` refers to.
+- `isIdentifier`, `parseColour`, `parseTimeString`, `CellWidth.tryParse`
+  and `tryParsePixels` check values as the commands do.
+
+```dart
+final slider = findCommand('Slider').definition;
+final markdown = writeCommand(slider, {'name': 'age', 'max': '120'});
+// %% Slider(age, max=120)
+
+for (final node in parseDocument(markdown)) {
+  if (node case CommandNode(:final definition, :final arguments)) {
+    print('${definition.name}: ${arguments['max']}');
+  }
+}
+```
+
 ### Opening Menu Items
 
 ```dart
@@ -1876,25 +1932,25 @@ The rules for names and ids are in [Names and Ids](#names-and-ids).
 
 ### Changed Behaviour
 
-| Area                               | Before 0.0.14                                       | From 0.0.14                                     |
-|------------------------------------|-----------------------------------------------------|-------------------------------------------------|
-| Mistyped or incomplete command     | Shown as plain text, or dropped without a word      | Error box with the source and the reason        |
-| Label of a text box                | The input's name                                    | The `label` parameter; no label if omitted      |
-| Parameters                         | By position only                                    | By position or name (`max=10`), in any order    |
-| Slider parameters                  | All five values, in order, none negative            | Only `name`; the rest have defaults             |
-| Radio and checkbox labels          | Required, in `"..."`                                | Optional; quotes only when needed               |
-| Escapes                            | `\(`, `\)` and `\"` in radio and checkbox labels    | The full set, in every value                    |
-| Required slider                    | Always counted as answered                          | Must be moved first                             |
-| Unanswered inputs in the output    | Untouched sliders and empty checkbox lists included | Left out                                        |
-| Order of the output                | Grouped by input type                               | Document order                                  |
-| `save` button with a target        | Target ignored; file named after `title`            | Target is the suggested file name               |
-| `submit` button without a target   | Posted to `survey.json`, which failed               | Uses `submitUrl`, or explains that none is set  |
-| `callback` button without handler  | The app crashed                                     | Explains that `onSubmit` is not set             |
-| Hidden section inside another      | Not supported                                       | Supported                                       |
-| Section linked from two questions  | Follows the question answered last                  | Open while any linked option is chosen          |
-| Required list naming no input      | Ignored                                             | Warning under the button                        |
-| `onSubmit` parameter type          | `Function?`                                         | `void Function(Map<String, dynamic>)?`          |
-| SDK                                | Dart 3.4.3 or later                                 | Dart 3.13 and Flutter 3.47, with `material_ui`  |
+| Area                              | Before 0.0.14                                       | From 0.0.14                                    |
+|-----------------------------------|-----------------------------------------------------|------------------------------------------------|
+| Mistyped or incomplete command    | Shown as plain text, or dropped without a word      | Error box with the source and the reason       |
+| Label of a text box               | The input's name                                    | The `label` parameter; no label if omitted     |
+| Parameters                        | By position only                                    | By position or name (`max=10`), in any order   |
+| Slider parameters                 | All five values, in order, none negative            | Only `name`; the rest have defaults            |
+| Radio and checkbox labels         | Required, in `"..."`                                | Optional; quotes only when needed              |
+| Escapes                           | `\(`, `\)` and `\"` in radio and checkbox labels    | The full set, in every value                   |
+| Required slider                   | Always counted as answered                          | Must be moved first                            |
+| Unanswered inputs in the output   | Untouched sliders and empty checkbox lists included | Left out                                       |
+| Order of the output               | Grouped by input type                               | Document order                                 |
+| `save` button with a target       | Target ignored; file named after `title`            | Target is the suggested file name              |
+| `submit` button without a target  | Posted to `survey.json`, which failed               | Uses `submitUrl`, or explains that none is set |
+| `callback` button without handler | The app crashed                                     | Explains that `onSubmit` is not set            |
+| Hidden section inside another     | Not supported                                       | Supported                                      |
+| Section linked from two questions | Follows the question answered last                  | Open while any linked option is chosen         |
+| Required list naming no input     | Ignored                                             | Warning under the button                       |
+| `onSubmit` parameter type         | `Function?`                                         | `void Function(Map<String, dynamic>)?`         |
+| SDK                               | Dart 3.4.3 or later                                 | Dart 3.13 and Flutter 3.47, with `material_ui` |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -1923,7 +1979,7 @@ The code under `lib/src` is organised by role:
 
 | Folder      | Contents                                              |
 |-------------|-------------------------------------------------------|
-| `parser/`   | Finds commands, binds their arguments, builds pages   |
+| `parser/`   | Reads and writes commands, builds pages               |
 | `commands/` | One `CommandDefinition` per command, and the registry |
 | `logic/`    | Conditions, sections and rules that link inputs       |
 | `model/`    | Survey state, configuration and value types           |

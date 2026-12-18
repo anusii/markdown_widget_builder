@@ -32,8 +32,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
-/// The options of a radio or checkbox group, one per row, followed by half
-/// a line of space.
+/// The options of a radio or checkbox group, one per line or, when
+/// [horizontal], side by side, followed by half a line of space.
 
 class OptionList extends StatelessWidget {
   final List<Widget> rows;

@@ -1,4 +1,4 @@
-/// Commands for text boxes, date pickers, dropdowns and sliders.
+/// Commands for inputs such as text boxes, date pickers, dropdowns and sliders.
 ///
 /// Copyright (C) 2026, Software Innovation Institute, ANU.
 ///
@@ -28,23 +28,20 @@
 
 library;
 
-import 'package:flutter/widgets.dart' show KeyedSubtree, Offstage, TickerMode;
+import 'package:flutter/widgets.dart' show Offstage, TickerMode;
 
 import 'package:markdown_widget_builder/src/commands/command.dart';
+import 'package:markdown_widget_builder/src/commands/dropdown_command.dart';
 import 'package:markdown_widget_builder/src/logic/condition.dart';
 import 'package:markdown_widget_builder/src/logic/value_template.dart';
-import 'package:markdown_widget_builder/src/model/input_info.dart';
 import 'package:markdown_widget_builder/src/model/input_type.dart';
 import 'package:markdown_widget_builder/src/model/input_value.dart';
 import 'package:markdown_widget_builder/src/model/location_value.dart';
-import 'package:markdown_widget_builder/src/parser/list_parsing.dart';
 import 'package:markdown_widget_builder/src/widgets/calendar_field.dart';
-import 'package:markdown_widget_builder/src/widgets/dropdown_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/input_field.dart';
 import 'package:markdown_widget_builder/src/widgets/location_field.dart';
 import 'package:markdown_widget_builder/src/widgets/number_field.dart';
 import 'package:markdown_widget_builder/src/widgets/required_field.dart';
-import 'package:markdown_widget_builder/src/widgets/search_field.dart';
 import 'package:markdown_widget_builder/src/widgets/slider_widget.dart';
 import 'package:markdown_widget_builder/src/widgets/time_field.dart';
 
@@ -54,7 +51,8 @@ const ParamSpec _name = ParamSpec('name', required: true);
 
 const ParamSpec _label = ParamSpec('label');
 
-/// Text boxes, date and time pickers, dropdowns, sliders and variables.
+/// Text boxes, date and time pickers, dropdowns, numbers, locations, sliders
+/// and variables.
 
 final List<CommandDefinition> inputCommands = [
   CommandDefinition(
@@ -86,7 +84,7 @@ final List<CommandDefinition> inputCommands = [
       ParamSpec('search', fallback: 'no'),
     ],
     input: InputType.dropdown,
-    render: _renderDropdown,
+    render: renderDropdown,
   ),
   const CommandDefinition(
     'Time',
@@ -186,129 +184,14 @@ void _renderCalendar(CommandContext ctx, Invocation call) {
   );
 }
 
-void _renderDropdown(CommandContext ctx, Invocation call) {
-  final name = call.identifier('name');
-  final parent = call['parent'] == null ? null : call.identifier('parent');
-  final choices = _dropdownChoices(ctx, call.body, name, parent);
-  final label = call['label'];
-  final search = yesOrNo(call, 'search');
-
-  final info = ctx.registerInput(name, InputType.dropdown, label: label);
-  choices.forEach(info.addChoice);
-
-  // `{name:label}` gives the text shown for the option chosen, and
-  // `{name:key}` the field `key` that goes with it.
-
-  info.format = (value, format, scope) => format == 'label'
-      ? (value is String ? info.labelOf(value) : '')
-      : info.fieldOf(value is String ? value : null, format);
-
-  final options = info.choicesIn(ctx.state);
-  if (call['value'] case final String start) {
-    final value = start.trim();
-    if (!choices.any((choice) => choice.value == value)) {
-      throw CommandError('"value" must be one of the options, not "$value".');
-    }
-    ctx.state.applyDefault(name, value);
-  }
-
-  final labels = info.labels;
-  final value = ctx.state.valueOf<String>(name);
-  ctx.page.add(
-    RequiredField.of(
-      ctx.state,
-      name,
-      child: KeyedSubtree(
-        key: ctx.inputKey(name),
-        child: search
-            ? SearchField(
-                label: label,
-                options: options,
-                labels: labels,
-                value: value,
-                onChanged: (value) => ctx.change(name, value),
-              )
-            : DropdownWidget(
-                label: label,
-                options: options,
-                labels: labels,
-                value: value,
-                onChanged: (value) => ctx.change(name, value),
-              ),
-      ),
-    ),
-  );
-}
-
-/// The yes or no in parameter [key] of [call], as a bool.
-
-bool yesOrNo(Invocation call, String key) => switch (call[key]?.trim()) {
-  'yes' => true,
-  'no' || null => false,
-  final other => throw CommandError('"$key" must be yes or no, not "$other".'),
-};
-
-/// An option of a dropdown written `value | label=Text | key=value`: the
-/// value saved, the text shown and fields that go with it.
-
-Choice _choice(String item, [Condition? when]) {
-  final (:text, :fields) = parseItemFields(item);
-  final label = fields.remove('label');
-  return Choice(text, when, label, fields);
-}
-
-/// The options of a dropdown. With a [parent], options are grouped under
-/// the values of the parent input, and a group is offered while the parent
-/// has that value (for a checkbox parent: while that option is ticked).
-/// Options before the first group are always offered.
-
-List<Choice> _dropdownChoices(
-  CommandContext ctx,
-  String body,
-  String name,
-  String? parent,
-) {
-  if (parent == null) {
-    final options = parseList(body);
-    if (options.isEmpty) {
-      throw const CommandError(
-        'A dropdown needs its options as "- option" lines between '
-        '"%% Dropdown-Begin" and "%% Dropdown-End".',
-      );
-    }
-    return [for (final option in options) _choice(option)];
-  }
-
-  if (parent == name) {
-    throw const CommandError('A dropdown cannot be its own parent.');
-  }
-  ctx.requireInputs([parent]);
-
-  final items = parseGroupedList(body);
-  if (items.isEmpty) {
-    throw CommandError(
-      'A dropdown with a parent needs a line for each value of "$parent", '
-      'followed by its options as "- option" lines.',
-    );
-  }
-  return [
-    for (final (:group, :item) in items)
-      _choice(
-        item,
-        group == null ? null : Comparison(parent, Comparator.equal, [group]),
-      ),
-  ];
-}
-
 void _renderSlider(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
   final min = call.number('min')!;
   final max = call.number('max')!;
-  final step = call.number('step')!;
+  final step = call.positiveNumber('step')!;
   final initial = call.number('value') ?? min;
 
   if (max <= min) throw const CommandError('"max" must be greater than "min".');
-  if (step <= 0) throw const CommandError('"step" must be greater than 0.');
   if (initial < min || initial > max) {
     throw const CommandError('"value" must be between "min" and "max".');
   }
@@ -374,8 +257,9 @@ void _renderTime(CommandContext ctx, Invocation call) {
 }
 
 /// A number typed in, kept as the text typed. The output gives it as a
-/// number: a whole number for `type=integer`. A number that is not whole,
-/// or outside `min` and `max`, is a problem that stops a button saving.
+/// number, a whole number for `type=integer`. Text that is not a number, a
+/// number that is not whole for `type=integer`, or one outside `min` and
+/// `max`, is a problem that stops a button saving.
 
 void _renderNumber(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
@@ -384,13 +268,10 @@ void _renderNumber(CommandContext ctx, Invocation call) {
   final max = call.number('max');
   final step = call.positiveNumber('step')!;
   final spinner = yesOrNo(call, 'spinner');
-  final integer = switch (call['type']!.trim()) {
-    'integer' => true,
-    'decimal' => false,
-    final other => throw CommandError(
-      '"type" must be integer or decimal, not "$other".',
-    ),
-  };
+  final integer = call.choice('type', const {
+    'integer': true,
+    'decimal': false,
+  })!;
   if (min != null && max != null && max < min) {
     throw const CommandError('"max" must not be less than "min".');
   }
@@ -431,19 +312,12 @@ void _renderNumber(CommandContext ctx, Invocation call) {
 
   // A starting value, which may be picked at random, as `{random:1-25}`.
 
-  if (call['value'] case final String text) {
-    final template = ValueTemplate(text);
-    if (template.names.isNotEmpty) {
-      throw const CommandError(
-        'A starting "value" cannot refer to other inputs; give a number or '
-        '{random:low-high}.',
-      );
+  final start = _startingText(ctx, call, 'a number or {random:low-high}');
+  if (start != null) {
+    if (double.tryParse(start.trim()) == null) {
+      throw CommandError('"value" must be a number, not "${call['value']}".');
     }
-    final start = template.render(ctx.state).trim();
-    if (double.tryParse(start) == null) {
-      throw CommandError('"value" must be a number, not "$text".');
-    }
-    ctx.state.applyDefault(name, start);
+    ctx.state.applyDefault(name, start.trim());
   }
 
   ctx.page.add(
@@ -467,9 +341,9 @@ void _renderNumber(CommandContext ctx, Invocation call) {
 
 /// A place: found by the device, or typed in as latitude and longitude.
 /// With `auto=yes` the device's location is found as soon as the input is
-/// shown, while it has none; with `show=no` the input is not drawn at all,
-/// as Survey123 records where a survey was made on a form that asks for no
-/// location.
+/// shown, while it has none. With `show=no` the input is not drawn at all,
+/// so that, as Survey123 does, a form that asks for no location still
+/// records where the survey was made.
 
 void _renderLocation(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
@@ -502,23 +376,21 @@ void _renderLocation(CommandContext ctx, Invocation call) {
 String? _textFormat(Object? value, String format, ConditionScope _) =>
     formatText(valueText(value), format);
 
-/// A value worked out by `%% Set` rules rather than asked for. It shows
-/// nothing, and is in the output like any answer.
+/// A value set by `%% Set` rules or worked out with `calculate`, rather
+/// than asked for. It shows nothing, and is in the output like any answer
+/// unless `output=no`.
 
 void _renderVariable(CommandContext ctx, Invocation call) {
   final name = call.identifier('name');
-  final output = call['output']!.trim();
-  if (output != 'yes' && output != 'no') {
-    throw CommandError('"output" must be yes or no, not "$output".');
-  }
+  final output = yesOrNo(call, 'output');
   final info = ctx.registerInput(
     name,
     InputType.variable,
     initial: call['value'] ?? '',
   )..format = _textFormat;
 
-  // A value worked out afresh from other answers whenever it is read, as
-  // a calculation of a Survey123 form is.
+  // A value worked out afresh from other answers whenever it is read, like
+  // a calculation in a Survey123 form.
 
   if (call['calculate'] case final String text) {
     if (call['value'] != null) {
@@ -540,28 +412,38 @@ void _renderVariable(CommandContext ctx, Invocation call) {
   // A value kept only for the survey's own use, such as one the app gives
   // for conditions to test, is left out of the answers.
 
-  if (output == 'no') info.toResponse = (_, _) => null;
+  if (!output) info.toResponse = (_, _) => null;
 }
 
 /// The value an input of [type] starts with: its `value` parameter, which
 /// may be `{today}` or `{now}`, worked out when the input is first shown.
 
 Object? _initial(CommandContext ctx, Invocation call, InputType type) {
+  final expected = expectedText(type);
+  final text = _startingText(ctx, call, expected);
+  if (text == null) return null;
+  final read = valueFromText(type, text);
+  if (read == null) {
+    throw CommandError(
+      'Cannot start %% ${type.command} with "${call['value']}": '
+      'give $expected.',
+    );
+  }
+  return read.value;
+}
+
+/// The `value` parameter of [call] worked out, or null when it is omitted.
+/// It may use `{today}`, `{now}` or `{random:1-25}`, but no input; [hint]
+/// says what to give instead.
+
+String? _startingText(CommandContext ctx, Invocation call, String hint) {
   final text = call['value'];
   if (text == null) return null;
   final template = ValueTemplate(text);
   if (template.names.isNotEmpty) {
-    throw const CommandError(
-      'A starting "value" cannot refer to other inputs; give a value, '
-      '{today} or {now}.',
-    );
-  }
-  final read = valueFromText(type, template.render(ctx.state));
-  if (read == null) {
     throw CommandError(
-      'Cannot start %% ${type.command} with "$text": give '
-      '${type == InputType.time ? 'a time written as HH:MM or {now}' : 'a date written as YYYY-MM-DD or {today}'}.',
+      'A starting "value" cannot refer to other inputs; give $hint.',
     );
   }
-  return read.value;
+  return template.render(ctx.state);
 }

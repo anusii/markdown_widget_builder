@@ -28,18 +28,14 @@
 
 library;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:markdown_widget_builder/src/logic/confirmation.dart';
 import 'package:markdown_widget_builder/src/model/counts_value.dart';
 import 'package:markdown_widget_builder/src/widgets/confirm_dialog.dart';
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
-
-// The share of a row taken by the row's name, and by each column.
-
-const int _nameFlex = 9;
-const int _columnFlex = 4;
+import 'package:markdown_widget_builder/src/widgets/counts_add_rows.dart';
+import 'package:markdown_widget_builder/src/widgets/counts_row.dart';
 
 /// The table of a `%% Counts` command: a summary, a heading, a row for each
 /// of [rows] and of the rows added, and the means to add rows from [pool]
@@ -192,7 +188,7 @@ class _CountsTableState extends State<CountsTable> {
                 _Header(label: widget.label, columns: widget.columns),
                 for (final (index, row) in rows.indexed) ...[
                   if (index == firstAdded) _Divider(widget.addedLabel),
-                  _Row(
+                  CountsRow(
                     key: ValueKey<String>(row),
                     name: row,
                     index: index,
@@ -208,7 +204,7 @@ class _CountsTableState extends State<CountsTable> {
                 if (_dataOnly && rows.isEmpty)
                   _note(context, 'No counts entered yet.'),
                 if (widget.searchLabel != null || widget.otherLabel != null)
-                  _AddRows(
+                  CountsAddRows(
                     pool: widget.pool,
                     inTable: _allRows.toSet(),
                     searchLabel: widget.searchLabel,
@@ -321,12 +317,12 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            flex: _nameFlex,
+            flex: countsNameFlex,
             child: Text(label, style: style),
           ),
           for (final column in columns)
             Expanded(
-              flex: _columnFlex,
+              flex: countsColumnFlex,
 
               // A long heading takes two lines, and shrinks rather than
               // break a word on a narrow screen.
@@ -368,388 +364,4 @@ class _Divider extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     child: Text(label, style: Theme.of(context).textTheme.labelLarge),
   );
-}
-
-/// One row of the table and its count in each column.
-
-class _Row extends StatelessWidget {
-  const _Row({
-    super.key,
-    required this.name,
-    required this.index,
-    required this.added,
-    required this.columns,
-    required this.value,
-    required this.warn,
-    required this.arrows,
-    required this.onCount,
-    required this.onRemove,
-  });
-
-  final String name;
-  final int index;
-  final bool added;
-  final List<String> columns;
-  final CountsValue value;
-  final int? warn;
-  final bool arrows;
-  final void Function(String column, int count) onCount;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final hasCounts = value.rowHasCounts(name);
-    final background = hasCounts
-        ? scheme.primaryContainer.withValues(alpha: 0.45)
-        : index.isOdd
-        ? scheme.surfaceContainerLow
-        : scheme.surface;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: background,
-        border: Border(
-          bottom: BorderSide(color: scheme.outlineVariant, width: 0.5),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      child: Row(
-        children: [
-          Expanded(
-            flex: _nameFlex,
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    added ? '$name ✱' : name,
-                    style: TextStyle(
-                      fontWeight: hasCounts
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
-                  ),
-                ),
-                if (added)
-                  IconButton(
-                    tooltip: 'Remove $name',
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 18,
-                    color: scheme.error,
-                    icon: const Icon(Icons.close),
-                    onPressed: onRemove,
-                  ),
-              ],
-            ),
-          ),
-          for (final column in columns)
-            Expanded(
-              flex: _columnFlex,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: _CountCell(
-                  key: ValueKey<String>(column),
-                  count: value.countOf(name, column),
-                  warn: warn,
-                  arrows: arrows,
-                  onChanged: (count) => onCount(column, count),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The count in one cell: typed in, or stepped with the arrows beside it.
-
-class _CountCell extends StatefulWidget {
-  const _CountCell({
-    super.key,
-    required this.count,
-    required this.warn,
-    required this.arrows,
-    required this.onChanged,
-  });
-
-  final int count;
-  final int? warn;
-  final bool arrows;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<_CountCell> createState() => _CountCellState();
-}
-
-class _CountCellState extends State<_CountCell> {
-  late final TextEditingController _controller = TextEditingController(
-    text: _text(widget.count),
-  );
-
-  static String _text(int count) => count == 0 ? '' : '$count';
-
-  @override
-  void didUpdateWidget(_CountCell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    // Keep the text in step when the count changes other than by typing:
-    // the arrows, or the table cleared.
-
-    if ((int.tryParse(_controller.text) ?? 0) != widget.count) {
-      _controller.text = _text(widget.count);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _step(int by) {
-    final next = (widget.count + by).clamp(0, 9999);
-    _controller.text = _text(next);
-    widget.onChanged(next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final count = widget.count;
-    final high = widget.warn != null && count > widget.warn!;
-    final fill = high
-        ? Colors.amber.withValues(alpha: 0.45)
-        : count > 0
-        ? scheme.primary.withValues(alpha: 0.18)
-        : scheme.surfaceContainerLowest;
-
-    final field = TextField(
-      controller: _controller,
-      textAlign: TextAlign.center,
-      keyboardType: TextInputType.number,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(4),
-      ],
-      style: TextStyle(
-        fontWeight: count > 0 ? FontWeight.bold : FontWeight.normal,
-      ),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: fill,
-        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-        border: OutlineInputBorder(
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderSide: BorderSide(
-            color: high ? Colors.amber.shade800 : scheme.outlineVariant,
-          ),
-        ),
-      ),
-      onChanged: (text) => widget.onChanged(int.tryParse(text) ?? 0),
-    );
-
-    if (!widget.arrows) return field;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 64) return field;
-        return Row(
-          children: [
-            Expanded(child: field),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _StepButton(icon: Icons.arrow_drop_up, onTap: () => _step(1)),
-                _StepButton(
-                  icon: Icons.arrow_drop_down,
-                  onTap: count == 0 ? null : () => _step(-1),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(4),
-    child: SizedBox(
-      width: 22,
-      height: 19,
-      child: Icon(
-        icon,
-        size: 22,
-        color: onTap == null ? Theme.of(context).disabledColor : null,
-      ),
-    ),
-  );
-}
-
-/// Add rows to the table: from the pool, searched as one types, or any name
-/// typed in.
-
-class _AddRows extends StatefulWidget {
-  const _AddRows({
-    required this.pool,
-    required this.inTable,
-    required this.searchLabel,
-    required this.otherLabel,
-    required this.onAdd,
-  });
-
-  final List<String> pool;
-  final Set<String> inTable;
-  final String? searchLabel;
-  final String? otherLabel;
-  final ValueChanged<String> onAdd;
-
-  @override
-  State<_AddRows> createState() => _AddRowsState();
-}
-
-class _AddRowsState extends State<_AddRows> {
-  final _search = TextEditingController();
-  final _searchFocus = FocusNode();
-  final _typed = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    _searchFocus.dispose();
-    _typed.dispose();
-    super.dispose();
-  }
-
-  void _addTyped() {
-    widget.onAdd(_typed.text.replaceAll(RegExp(r'[\t\r\n\v\f]+'), ' '));
-    _typed.clear();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final labelStyle = Theme.of(context).textTheme.labelLarge;
-    final pool = widget.pool;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.searchLabel case final String label) ...[
-            Text(label, style: labelStyle),
-            const SizedBox(height: 8),
-            RawAutocomplete<String>(
-              textEditingController: _search,
-              focusNode: _searchFocus,
-              optionsBuilder: (value) {
-                final text = value.text.trim().toLowerCase();
-                return text.isEmpty
-                    ? pool
-                    : pool.where((row) => row.toLowerCase().contains(text));
-              },
-              onSelected: (row) {
-                widget.onAdd(row);
-                _search.clear();
-                _searchFocus.unfocus();
-              },
-              fieldViewBuilder: (context, controller, focus, submit) =>
-                  TextField(
-                    controller: controller,
-                    focusNode: focus,
-                    decoration: InputDecoration(
-                      hintText: pool.isEmpty
-                          ? 'Nothing to add yet'
-                          : 'Type to search…',
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-              optionsViewBuilder: (context, onSelected, options) => Align(
-                alignment: Alignment.topLeft,
-                child: Material(
-                  elevation: 6,
-                  borderRadius: BorderRadius.circular(8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxHeight: 280,
-                      maxWidth: 520,
-                    ),
-                    child: ListView.builder(
-                      padding: EdgeInsets.zero,
-                      shrinkWrap: true,
-                      itemCount: options.length,
-                      itemBuilder: (context, index) {
-                        final row = options.elementAt(index);
-                        final inTable = widget.inTable.contains(row);
-                        return ListTile(
-                          dense: true,
-                          enabled: !inTable,
-                          title: Text(row),
-                          trailing: Text(
-                            inTable ? 'In table' : '+ Add',
-                            style: TextStyle(
-                              color: inTable ? null : scheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          onTap: inTable ? null : () => onSelected(row),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (widget.searchLabel != null && widget.otherLabel != null)
-            const SizedBox(height: 12),
-          if (widget.otherLabel case final String label) ...[
-            Text(label, style: labelStyle),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _typed,
-                    decoration: const InputDecoration(
-                      hintText: 'Type a new name…',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _addTyped(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _addTyped,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add'),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }

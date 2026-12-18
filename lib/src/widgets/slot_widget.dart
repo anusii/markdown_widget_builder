@@ -33,7 +33,8 @@ import 'package:flutter/widgets.dart';
 import 'package:markdown_widget_builder/src/widgets/content_width.dart';
 
 /// Shows [child], a widget the app gave for slot [name], as wide as the
-/// other content: [ContentWidthScope] of the page, or all of a row cell.
+/// other content: the page's [ContentWidthScope] fraction, or all of a row
+/// cell.
 ///
 /// The key keeps the state of the app's widget when sections above it open
 /// or close, so that, say, a half-typed number is not lost.

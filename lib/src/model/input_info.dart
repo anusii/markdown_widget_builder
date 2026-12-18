@@ -179,7 +179,8 @@ class InputInfo {
   }
 
   /// [current] without the options no longer offered for the answers in
-  /// [scope], or null when nothing needs to change.
+  /// [scope], or null when nothing needs to change. An input with [resetOn]
+  /// is instead emptied to [resetTo], unless it is empty already.
 
   ({Object? value})? prune(Object? current, ConditionScope scope) {
     if (resetOn.isNotEmpty) {
